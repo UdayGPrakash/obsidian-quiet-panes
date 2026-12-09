@@ -1,0 +1,15 @@
+/* The parts Workbook adds to a note: notebook chips under the title and the formatting bar. */
+.note-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.note-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px; font: 500 12.5px var(--ui-font); color: color-mix(in srgb, var(--text) 80%, var(--muted)); background: color-mix(in srgb, var(--text) 8%, transparent); transition: background-color 120ms var(--ease); }
+button.note-chip:hover { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
+.note-chip:focus-visible { border-radius: 999px; }
+.note-chip.is-today { padding: 0 10px; }
+.daily-nav { display: inline-flex; align-items: center; gap: 2px; height: 24px; }
+.daily-nav .icon-button { width: 24px; height: 24px; border-radius: 999px; }
+.note-chip.is-static { padding: 0 10px; color: var(--muted); }
+.format-bar { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 12px; background: color-mix(in srgb, var(--editor-bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); max-width: calc(100% - 32px); }
+.format-bar .icon-button { color: var(--text); }
+.format-bar .icon-button.has-caret { width: auto; padding: 0 5px 0 6px; display: inline-flex; align-items: center; gap: 1px; }
+.format-bar .icon-caret { color: var(--muted); }
+.format-bar[hidden] { display: none; }
+.format-sep { width: 14px; }

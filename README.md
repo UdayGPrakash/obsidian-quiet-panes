@@ -1,0 +1,79 @@
+# Workbook for Obsidian
+
+A calm three-pane layout for Obsidian: a sidebar of pinned notes, favourites and notebooks,
+a note list with previews, and your note, with notebook chips under the title and a small
+formatting bar.
+
+![Workbook in Obsidian](docs/screenshots/paper.png)
+
+## What it adds
+
+- **Navigator** (left sidebar): Today and periodic notes, Pinned, Favourites, and your
+  folders as Inbox (notes at the top level), stacks (top-level folders) and notebooks
+  (folders inside them). Deeper folders roll up into their notebook.
+- **Note list**: title, preview, date. Drag a note onto a notebook to move it.
+- **On a note**: pin and favourite buttons, chips showing where the note lives, previous
+  and next arrows on daily notes, and a floating formatting bar.
+- **Typing `[]`** at the start of a line starts a checklist item.
+- **Search** across titles and text, from the list or the command palette.
+- **Workbook colours**: two light and two dark palettes, or keep your own Obsidian theme.
+
+Pinned and favourite are stored in the note itself as `pinned: true` and `favorite: true`
+properties, so they travel with the vault.
+
+## Settings
+
+Every control can be switched off on its own in **Settings → Workbook**: each sidebar
+section, each part of a list row, each button on a note, and each button of the formatting
+bar. **Density** can be Comfortable, Compact, or Automatic, which goes compact when the
+navigator is narrow or the window is short. Below 440px the navigator shows one pane at a
+time.
+
+No hotkeys are set by default. Assign your own under **Settings → Hotkeys** (search
+"Workbook").
+
+## Install
+
+Until the plugin is in Obsidian's community list:
+
+- **By hand**: download `main.js`, `manifest.json` and `styles.css` from the latest release
+  into `<vault>/.obsidian/plugins/workbook/`, then enable Workbook under
+  **Settings → Community plugins**.
+- **With BRAT** (keeps it updated): add this repository in the BRAT plugin. The repository
+  must be public for BRAT to read it without a token.
+
+## Updating and releases
+
+`npm version patch` (or `minor`/`major`) updates `package.json`, `manifest.json` and
+`versions.json` together. Push the tag (the plain version, no `v`) and the Release workflow
+builds and publishes the three files. `versions.json` maps each plugin version to the oldest
+Obsidian it supports, so older Obsidian installs are offered the last version that works.
+
+The plugin uses Obsidian's public API. A few conveniences use calls outside it, each one
+guarded so it is skipped if a future Obsidian removes it: opening the settings page from
+the sidebar, widening the sidebar on first run, and reading the attachments folder.
+
+## Limits
+
+- The chips and the formatting bar are placed inside Obsidian's note view, which has no
+  API for that. If an Obsidian update changes that view they may disappear until updated;
+  nothing else is affected.
+- The editor is Obsidian's. Obsidian rewrites Windows (CRLF) line endings as LF when you
+  leave a note, with or without this plugin.
+- "Open another vault" opens Obsidian's vault chooser; a plugin cannot switch vaults in
+  place.
+- There is no read-only mode: Obsidian has no API for one.
+
+## Development
+
+    npm install
+    npm run dev     # builds and installs into a generated test vault at .dev/vault
+    npm test        # unit tests, then drives a real Obsidian (skipped if not installed)
+
+The end-to-end test starts its own Obsidian with a throwaway profile and a generated vault
+in a temp folder. It never touches your Obsidian or your vaults. `WORKBOOK_SHOTS=1 npm test`
+refreshes the screenshots; `OBSIDIAN_ASAR=/path/to/obsidian-x.y.z.asar npm test` runs
+against a newer Obsidian. Tested on 1.8.9 and 1.15.1.
+
+Rules: build DOM with `h()`, never `innerHTML`; no inline styles; no network access; every
+write to a note follows a deliberate user action.

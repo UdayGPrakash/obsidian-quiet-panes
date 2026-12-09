@@ -1,0 +1,429 @@
+// The Workbook navigator: a sidebar (pinned notes, favourites, stacks and notebooks) next
+// to a note list with previews. It lives in Obsidian's left sidebar. Wide, it shows both
+// panes; narrow (or on a phone), one pane at a time.
+import { ItemView, Keymap, Platform } from 'obsidian';
+import { h, icon, roving, resetRoving, keepFocus, listDate } from './lib/dom.js';
+import { iconButton } from './buttons.js';
+import { showMenu } from './dialogs.js';
+
+export const VIEW_TYPE = 'workbook-navigator';
+const NOTE_MIME = 'application/x-workbook-note';
+const SINGLE_BELOW = 440;
+// With density on Automatic, two panes narrower than this, or a short window, go compact.
+const COMPACT_BELOW = 560;
+const COMPACT_HEIGHT = 520;
+const PAGE = 300;
+const PERIOD_ICONS = { day: 'nb-sun', week: 'nb-calendar', month: 'nb-calendar', quarter: 'nb-chart', year: 'nb-target' };
+
+export class WorkbookView extends ItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.store = plugin.store;
+    this.actions = plugin.actions;
+    this.navigation = false;
+    this.dragging = null;
+    this.limit = PAGE;
+    this.single = false;
+    this.compact = false;
+  }
+  getViewType() {
+    return VIEW_TYPE;
+  }
+  getDisplayText() {
+    return 'Workbook';
+  }
+  getIcon() {
+    return 'book-open';
+  }
+
+  async onOpen() {
+    const root = this.contentEl;
+    root.empty();
+    root.addClass('workbook', 'wb-nav');
+    this.sideEl = h('nav', { class: 'sidebar' });
+    this.resizerEl = h('div', { class: 'wb-resizer', role: 'separator', 'aria-orientation': 'vertical', tabIndex: 0 });
+    this.listEl = h('section', { class: 'note-list' });
+    root.append(this.sideEl, this.resizerEl, this.listEl);
+    roving(this.sideEl, '[data-row]');
+    roving(this.listEl, '[data-row]');
+    this.setSideWidth(this.store.ui.sideWidth);
+    this.bindResizer();
+    this.unsubscribe = this.store.subscribe((topics) => {
+      if (topics.has('selection')) this.limit = PAGE;
+      // A settings change can alter the density; measure() renders when it does.
+      if (!this.measure()) this.render();
+    });
+    this.observer = new ResizeObserver(() => this.measure());
+    this.observer.observe(root);
+    this.registerInterval(window.setInterval(() => !root.contains(document.activeElement) && this.renderList(), 60_000));
+    this.measure();
+    this.render();
+  }
+  async onClose() {
+    this.unsubscribe?.();
+    this.observer?.disconnect();
+  }
+
+  measure() {
+    const { clientWidth: w, clientHeight: h } = this.contentEl;
+    const single = w > 0 && w < SINGLE_BELOW;
+    const density = this.plugin.settings.density;
+    const tight = w > 0 && !Platform.isMobile && ((!single && w < COMPACT_BELOW) || h < COMPACT_HEIGHT);
+    const compact = density === 'compact' || (density === 'auto' && tight);
+    if (single === this.single && compact === this.compact) return false;
+    this.single = single;
+    this.compact = compact;
+    this.render();
+    return true;
+  }
+  setSideWidth(px) {
+    const w = Math.max(150, Math.min(360, Math.round(px) || 220));
+    this.contentEl.setCssProps({ '--wb-side-w': `${w}px` });
+    return w;
+  }
+  bindResizer() {
+    const el = this.resizerEl;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('is-dragging');
+      const left = this.contentEl.getBoundingClientRect().left;
+      let w = this.store.ui.sideWidth;
+      const move = (ev) => (w = this.setSideWidth(ev.clientX - left));
+      const up = () => {
+        el.classList.remove('is-dragging');
+        el.removeEventListener('pointermove', move);
+        this.store.saveUi({ sideWidth: w });
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up, { once: true });
+      el.addEventListener('pointercancel', up, { once: true });
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      this.store.saveUi({ sideWidth: this.setSideWidth(this.store.ui.sideWidth + (e.key === 'ArrowLeft' ? -16 : 16)) });
+    });
+  }
+
+  render() {
+    const pane = this.store.ui.pane === 'list' ? 'list' : 'side';
+    this.contentEl.classList.toggle('is-single', this.single);
+    this.contentEl.classList.toggle('is-compact', this.compact);
+    this.contentEl.classList.toggle('show-list', this.single && pane === 'list');
+    this.contentEl.classList.toggle('show-side', this.single && pane !== 'list');
+    this.renderSide();
+    this.renderList();
+  }
+
+  // ---- menus --------------------------------------------------------------------------
+
+  noteMenu(at, note) {
+    const a = this.actions;
+    showMenu(at, [
+      { label: 'Open', icon: 'file-text', onSelect: () => a.openNote(note.path, { keepContainer: true }) },
+      { label: 'Open in new tab', icon: 'file-plus', onSelect: () => a.openNote(note.path, { keepContainer: true, newLeaf: 'tab' }) },
+      'separator',
+      { label: note.pinned ? 'Unpin' : 'Pin', icon: 'pin', onSelect: () => a.toggleFlag(note.path, 'pinned') },
+      { label: note.favorite ? 'Remove from Favourites' : 'Add to Favourites', icon: 'star', onSelect: () => a.toggleFlag(note.path, 'favorite') },
+      'separator',
+      { label: 'Rename…', icon: 'pencil', onSelect: () => a.renameNoteDialog(note.path) },
+      { label: 'Move to…', icon: 'folder-input', onSelect: () => a.moveNoteDialog(note.path) },
+      'separator',
+      { label: 'Delete…', icon: 'trash-2', danger: true, onSelect: () => a.trashNote(note.path) },
+    ], (menu) => {
+      // Let Obsidian and other plugins add their own file actions (bookmark, merge, …).
+      const file = a.file(note.path);
+      if (file) this.app.workspace.trigger('file-menu', menu, file, 'workbook-navigator', this.leaf);
+    });
+  }
+  folderMenu(at, path, isStack) {
+    const a = this.actions;
+    showMenu(at, [
+      { label: 'New note here', icon: 'plus', onSelect: () => (this.store.selectContainer(path), a.createNote(path)) },
+      isStack ? { label: 'New notebook…', icon: 'book-plus', onSelect: () => a.createFolder(path) } : null,
+      'separator',
+      isStack ? null : { label: 'Change icon…', icon: 'image', onSelect: () => a.chooseNotebookIcon(path) },
+      { label: 'Rename…', icon: 'pencil', onSelect: () => a.renameFolder(path) },
+      { label: 'Delete…', icon: 'trash-2', danger: true, onSelect: () => a.trashFolder(path) },
+    ]);
+  }
+
+  // ---- sidebar ------------------------------------------------------------------------
+
+  sideNoteRow(note, kind) {
+    const { store, actions } = this;
+    const open = note.path === store.open;
+    const row = h('div', {
+      class: `side-row side-note${open ? ' is-open' : ''}${kind === 'pinned' ? ' is-pinned' : ''}`, role: 'button', tabIndex: -1,
+      dataset: { row: '', key: `${kind}:${note.path}`, path: note.path }, 'aria-current': open ? 'true' : undefined, draggable: kind === 'pinned',
+      onClick: (e) => actions.openNote(note.path, { newLeaf: Keymap.isModEvent(e) }),
+      onKeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          actions.openNote(note.path);
+        } else if (kind === 'pinned' && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+          e.preventDefault();
+          const paths = store.pinnedNotes().map((n) => n.path);
+          const i = paths.indexOf(note.path);
+          const j = i + (e.key === 'ArrowUp' ? -1 : 1);
+          if (j < 0 || j >= paths.length) return;
+          [paths[i], paths[j]] = [paths[j], paths[i]];
+          actions.reorderPinned(paths);
+        }
+      },
+      onContextmenu: (e) => {
+        e.preventDefault();
+        this.noteMenu(e, note);
+      },
+    }, icon(kind === 'pinned' ? 'pin' : 'star', { size: 15 }), h('span', { class: 'side-label' }, note.title));
+    if (kind === 'pinned') {
+      row.addEventListener('dragstart', (e) => {
+        this.dragging = note.path;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', note.title);
+        row.classList.add('is-dragging');
+      });
+      row.addEventListener('dragend', () => {
+        this.dragging = null;
+        this.renderSide();
+      });
+      row.addEventListener('dragover', (e) => {
+        if (!this.dragging || this.dragging === note.path) return;
+        e.preventDefault();
+        const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
+        row.classList.toggle('drop-before', !after);
+        row.classList.toggle('drop-after', after);
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-before', 'drop-after'));
+      row.addEventListener('drop', (e) => {
+        if (!this.dragging) return;
+        e.preventDefault();
+        const after = row.classList.contains('drop-after');
+        const paths = store.pinnedNotes().map((n) => n.path).filter((p) => p !== this.dragging);
+        paths.splice(paths.indexOf(note.path) + (after ? 1 : 0), 0, this.dragging);
+        this.dragging = null;
+        actions.reorderPinned(paths);
+      });
+    }
+    return row;
+  }
+
+  containerRow({ path, label, count, iconName, level = 0, expandable = false, expanded = false, isStack = false }) {
+    const { store } = this;
+    const selected = store.ui.container === path;
+    const row = h('div', {
+      class: `side-row side-container level-${level}${selected ? ' is-selected' : ''}`, role: 'button', tabIndex: -1,
+      dataset: { row: '', key: `c:${path}`, container: path }, 'aria-current': selected ? 'true' : undefined, 'aria-expanded': expandable ? String(expanded) : undefined,
+      onClick: () => {
+        store.selectContainer(path);
+        if (expandable && !expanded) store.toggleStack(path, true);
+      },
+      onKeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          row.click();
+        } else if (expandable && e.key === 'ArrowRight' && !expanded) {
+          e.preventDefault();
+          store.toggleStack(path, true);
+        } else if (expandable && e.key === 'ArrowLeft' && expanded) {
+          e.preventDefault();
+          store.toggleStack(path, false);
+        } else if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+          e.preventDefault();
+          if (path) this.folderMenu(row, path, isStack);
+        }
+      },
+      onContextmenu: (e) => {
+        e.preventDefault();
+        if (path) this.folderMenu(e, path, isStack);
+      },
+    },
+      expandable
+        ? h('span', { class: `twisty${expanded ? ' is-open' : ''}`, 'aria-hidden': 'true', onClick: (e) => (e.stopPropagation(), store.toggleStack(path)) }, icon('chevron', { size: 12 }))
+        : h('span', { class: 'twisty is-empty', 'aria-hidden': 'true' }),
+      icon(iconName, { size: 15 }), h('span', { class: 'side-label' }, label), h('span', { class: 'side-count' }, count && this.plugin.settings.showCounts ? String(count) : ''));
+    row.addEventListener('dragover', (e) => {
+      if (![...e.dataTransfer.types].includes(NOTE_MIME)) return;
+      e.preventDefault();
+      row.classList.add('is-drop-target');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('is-drop-target'));
+    row.addEventListener('drop', (e) => {
+      const note = e.dataTransfer.getData(NOTE_MIME);
+      row.classList.remove('is-drop-target');
+      if (!note) return;
+      e.preventDefault();
+      this.actions.moveNote(note, path);
+    });
+    return row;
+  }
+
+  foldingTitle(name, text, count) {
+    const { store } = this;
+    const open = !store.ui.collapsedSections.includes(name);
+    const toggle = h('button', {
+      type: 'button', class: 'side-fold', tabIndex: -1, 'aria-expanded': String(open), dataset: { row: '', key: `section:${name}` },
+      onClick: () => store.toggleSection(name),
+      onKeydown: (e) => {
+        if ((e.key === 'ArrowRight' && !open) || (e.key === 'ArrowLeft' && open)) {
+          e.preventDefault();
+          store.toggleSection(name);
+        }
+      },
+    }, h('span', null, text), h('span', { class: `twisty${open ? ' is-open' : ''}`, 'aria-hidden': 'true' }, icon('chevron', { size: 12 })));
+    return { open, heading: h('div', { class: 'side-heading is-folding' }, h('h2', null, toggle), open || !count ? null : h('span', { class: 'side-count' }, String(count))) };
+  }
+
+  periodRow({ period, label, noun, path }) {
+    const open = this.store.open === path;
+    return h('div', {
+      class: `side-row side-period${period === 'day' ? ' side-today' : ''}${open ? ' is-open' : ''}`, role: 'button', tabIndex: -1, title: `Open ${label === 'Today' ? 'today’s' : label.toLowerCase() + '’s'} ${noun} note`,
+      dataset: { row: '', key: period === 'day' ? 'today' : `period:${period}`, period }, 'aria-current': open ? 'true' : undefined, onClick: () => this.actions.openToday(period),
+      onKeydown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), this.actions.openToday(period)),
+    }, icon(PERIOD_ICONS[period], { size: 15 }), h('span', { class: 'side-label' }, label));
+  }
+
+  vaultButton() {
+    return h('button', {
+      type: 'button', class: 'vault-switch', 'aria-haspopup': 'menu', dataset: { key: 'vault' },
+      onClick: (e) => showMenu(e.currentTarget, [
+        { label: this.app.vault.getName(), checked: true, onSelect: () => {} },
+        'separator',
+        { label: 'Open another vault…', icon: 'vault', onSelect: () => window.open('obsidian://choose-vault') },
+      ]),
+    }, h('span', { class: 'vault-name' }, this.app.vault.getName()), icon('updown', { size: 12 }));
+  }
+
+  renderSide() {
+    const { store, sideEl } = this;
+    if (!sideEl) return;
+    const opt = this.plugin.settings;
+    keepFocus(sideEl, () => {
+      const body = h('div', { class: 'side-scroll', dataset: { scroll: 'side' } });
+      if (store.ready) {
+        const pinned = store.pinnedNotes();
+        const favourites = store.favouriteNotes();
+        const expanded = new Set(store.ui.expandedStacks);
+        if (opt.showPeriods) body.append(...store.currentPeriods().map((p) => this.periodRow(p)));
+        if (opt.showPinned) {
+          const pin = this.foldingTitle('pinned', 'Pinned', pinned.length);
+          body.append(pin.heading);
+          if (pin.open) body.append(...(pinned.length ? pinned.map((n) => this.sideNoteRow(n, 'pinned')) : [h('p', { class: 'side-empty' }, 'Pin the notes you work out of.')]));
+        }
+        if (opt.showFavourites) {
+          const fav = this.foldingTitle('favourites', 'Favourites', favourites.length);
+          body.append(fav.heading);
+          if (fav.open) body.append(...(favourites.length ? favourites.map((n) => this.sideNoteRow(n, 'favourite')) : [h('p', { class: 'side-empty' }, 'Keep reference notes close.')]));
+        }
+        body.append(h('div', { class: 'side-heading' }, h('h2', null, 'Notes'),
+          opt.showNewStack ? iconButton('plus', 'New stack', { class: 'icon-button is-small', onClick: () => this.actions.createFolder(''), dataset: { key: 'new-stack' } }) : null));
+        body.append(this.containerRow({ path: '', label: 'Inbox', count: store.tree.inbox, iconName: 'inbox' }));
+        for (const s of store.tree.stacks) {
+          const open = expanded.has(s.path);
+          body.append(this.containerRow({ path: s.path, label: s.name, count: s.total, iconName: 'stack', expandable: s.notebooks.length > 0, expanded: open, isStack: true }));
+          if (open) for (const n of s.notebooks) body.append(this.containerRow({ path: n.path, label: n.name, count: n.count, iconName: store.containerIcon(n.path), level: 1 }));
+        }
+        if (!store.tree.stacks.length) body.append(h('p', { class: 'side-empty' }, 'Top-level folders in your vault appear here as stacks.'));
+      }
+      const top = opt.showHeader || opt.showSettingsButton
+        ? h('div', { class: 'side-top' }, opt.showHeader ? this.vaultButton() : h('span', { class: 'wb-grow' }),
+          opt.showSettingsButton ? iconButton('settings', 'Workbook settings', { class: 'icon-button side-settings', dataset: { key: 'settings' }, onClick: () => this.plugin.openSettings() }) : null)
+        : h('div', { class: 'side-top is-empty' });
+      sideEl.replaceChildren(top, body);
+      resetRoving(body);
+    });
+  }
+
+  // ---- note list ----------------------------------------------------------------------
+
+  noteRow(note) {
+    const { store, actions } = this;
+    const open = note.path === store.open;
+    const opt = this.plugin.settings;
+    const preview = opt.showPreviews ? store.preview(note) : undefined;
+    const location = !opt.showLocation ? null
+      : note.container !== store.ui.container
+        ? h('span', { class: 'note-row-from', title: `In the notebook ${store.containerLabel(note.container)}` }, icon(store.containerIcon(note.container), { size: 12 }), h('span', null, note.from || store.containerLabel(note.container)))
+        : note.from ? h('span', { class: 'note-row-from', title: `In the folder ${note.from}` }, `from ${note.from}`) : null;
+    const el = h('div', {
+      class: `note-row${open ? ' is-open' : ''}`, role: 'button', tabIndex: -1, draggable: true,
+      dataset: { row: '', key: `n:${note.path}` }, 'aria-current': open ? 'true' : undefined,
+      onClick: (e) => actions.openNote(note.path, { keepContainer: true, newLeaf: Keymap.isModEvent(e) }),
+      onKeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          actions.openNote(note.path, { keepContainer: true });
+        } else if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+          e.preventDefault();
+          this.noteMenu(el, note);
+        } else if ((e.key === 'Backspace' || e.key === 'Delete') && e.metaKey) {
+          e.preventDefault();
+          actions.trashNote(note.path);
+        }
+      },
+      onContextmenu: (e) => {
+        e.preventDefault();
+        this.noteMenu(e, note);
+      },
+      onDragstart: (e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData(NOTE_MIME, note.path);
+        e.dataTransfer.setData('text/plain', note.title);
+      },
+    },
+      h('div', { class: 'note-row-head' },
+        h('span', { class: 'note-row-title' }, note.title),
+        opt.showFlags && note.pinned ? h('span', { class: 'note-row-flag', title: 'Pinned' }, icon('pin', { size: 12 })) : null,
+        opt.showFlags && note.favorite ? h('span', { class: 'note-row-flag', title: 'Favourite' }, icon('star', { size: 12, filled: true })) : null),
+      opt.showPreviews ? h('p', { class: `note-row-preview${preview ? '' : ' is-empty'}` }, preview === undefined ? '' : preview || 'No text yet') : null,
+      opt.showDates || location ? h('div', { class: 'note-row-meta' },
+        opt.showDates ? h('time', { datetime: new Date(note.mtime).toISOString(), title: new Date(note.mtime).toLocaleString() }, listDate(note.mtime)) : null,
+        location) : null);
+    return el;
+  }
+
+  emptyState() {
+    const { store } = this;
+    const c = store.ui.container;
+    const stack = store.tree.stacks.find((s) => s.path === c);
+    const hasNotebooks = stack && stack.notebooks.length > 0;
+    return h('div', { class: 'empty' },
+      h('div', { class: 'empty-art', 'aria-hidden': 'true' }, icon(store.containerIcon(c), { size: 28 })),
+      h('h3', null, c === '' ? 'The Inbox is empty' : 'No notes here yet'),
+      h('p', null, c === '' ? 'Notes at the top of your vault land here.' : hasNotebooks ? 'Notes in this stack and its notebooks appear here.' : 'Start one and it is saved straight into this folder.'),
+      h('button', { type: 'button', class: 'button', onClick: () => this.actions.createNote(c) }, 'New note'));
+  }
+
+  renderList() {
+    const { store, listEl } = this;
+    if (!listEl) return;
+    keepFocus(listEl, () => {
+      if (!store.ready) return listEl.replaceChildren();
+      const c = store.ui.container;
+      const notes = store.notesIn(c);
+      const shown = notes.slice(0, this.limit);
+      const rows = shown.map((n) => this.noteRow(n));
+      if (notes.length > shown.length) {
+        rows.push(h('button', { type: 'button', class: 'button wb-more', onClick: () => {
+          this.limit += PAGE;
+          this.renderList();
+        } }, `Show ${Math.min(PAGE, notes.length - shown.length)} more of ${notes.length}`));
+      }
+      const scroll = h('div', { class: 'list-scroll', dataset: { scroll: 'list' }, role: 'list' }, notes.length ? rows : this.emptyState());
+      listEl.replaceChildren(
+        h('header', { class: 'list-head' },
+          this.single ? iconButton('back', 'Back to notebooks', { class: 'icon-button wb-back', dataset: { key: 'back' }, onClick: () => store.showPane('side') }) : null,
+          h('div', { class: 'list-head-text' },
+            icon(store.containerIcon(c), { size: 16 }),
+            h('h2', null, store.containerLabel(c))),
+          h('div', { class: 'list-head-actions' },
+            this.plugin.settings.showNewNote ? iconButton('compose', 'New note', { class: 'icon-button is-round', onClick: () => this.actions.createNote(c), dataset: { key: 'new-note' } }) : null,
+            this.plugin.settings.showSearch ? iconButton('search', 'Search notes', { class: 'icon-button is-round', onClick: () => this.plugin.openSearch(), dataset: { key: 'list-search' } }) : null)),
+        scroll,
+      );
+      resetRoving(scroll);
+    });
+  }
+}

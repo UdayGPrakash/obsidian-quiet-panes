@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.dev/
+.DS_Store
+*.log
+
+# Obsidian loads these from the plugin folder; they are build output here.
+/main.js
+/styles.css
+
+# Credentials and local configuration stay out of git.
+.env
+.env.*
+*.pem
+*.key

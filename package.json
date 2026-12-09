@@ -1,0 +1,24 @@
+{
+  "name": "workbook-obsidian",
+  "version": "0.1.0",
+  "description": "Workbook for Obsidian: a calm three-pane notes layout as an Obsidian plugin.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "dev": "node scripts/build.js --dev",
+    "test": "node scripts/build.js && node --test --test-concurrency=1 test/*.test.js",
+    "test:unit": "node scripts/build.js && node --test test/unit.test.js test/build.test.js",
+    "version": "node scripts/version.js && git add manifest.json versions.json"
+  },
+  "devDependencies": {
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.2"
+  }
+}

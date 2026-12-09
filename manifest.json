@@ -1,0 +1,9 @@
+{
+  "id": "workbook",
+  "name": "Workbook",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.7",
+  "description": "A calm three-pane layout: pinned notes, favourites and notebooks beside a note list with previews, plus a formatting bar and notebook chips on every note.",
+  "author": "Uday Prakash",
+  "isDesktopOnly": false
+}

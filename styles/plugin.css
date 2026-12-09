@@ -1,0 +1,190 @@
+/* Workbook for Obsidian. The build puts two things in front of this file: the palettes as
+   body classes, and the pane styles (base, sidebar, list, note), nested under .workbook.
+   This file fits those panes into Obsidian. */
+
+/* ---- The Workbook palette over Obsidian's own variables --------------------------- */
+body.wb-skin {
+  --background-primary: var(--wb-editor-bg);
+  --background-primary-alt: color-mix(in srgb, var(--wb-text) 4%, var(--wb-editor-bg));
+  --background-secondary: var(--wb-sidebar-bg);
+  --background-secondary-alt: var(--wb-sidebar-bg);
+  --background-modifier-border: var(--wb-border);
+  --background-modifier-border-hover: color-mix(in srgb, var(--wb-muted) 45%, var(--wb-border));
+  --background-modifier-border-focus: var(--wb-accent);
+  --background-modifier-hover: color-mix(in srgb, var(--wb-text) 6%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, var(--wb-accent) 14%, transparent);
+  --background-modifier-form-field: var(--wb-editor-bg);
+  --text-normal: var(--wb-text);
+  --text-muted: var(--wb-muted);
+  --text-faint: color-mix(in srgb, var(--wb-muted) 72%, var(--wb-editor-bg));
+  --text-accent: var(--wb-accent);
+  --text-accent-hover: var(--wb-accent-hover);
+  --text-on-accent: var(--wb-on-accent);
+  --text-selection: color-mix(in srgb, var(--wb-accent) 24%, transparent);
+  --text-highlight-bg: color-mix(in srgb, #F2C66D 50%, transparent);
+  --interactive-accent: var(--wb-accent);
+  --interactive-accent-hover: var(--wb-accent-hover);
+  --interactive-normal: var(--wb-card);
+  --interactive-hover: color-mix(in srgb, var(--wb-text) 5%, var(--wb-card));
+  --titlebar-background: var(--wb-sidebar-bg);
+  --titlebar-background-focused: var(--wb-sidebar-bg);
+  --titlebar-text-color: var(--wb-sidebar-muted);
+  --titlebar-text-color-focused: var(--wb-sidebar-text);
+  --tab-container-background: var(--wb-sidebar-bg);
+  --ribbon-background: var(--wb-sidebar-bg);
+  --ribbon-background-collapsed: var(--wb-sidebar-bg);
+  --divider-color: var(--wb-border);
+  --nav-item-color: var(--wb-sidebar-text);
+  --nav-item-background-active: var(--wb-sidebar-selected);
+  --icon-color: var(--wb-muted);
+  --icon-color-hover: var(--wb-text);
+  --icon-color-active: var(--wb-accent);
+  --link-color: var(--wb-accent);
+  --link-color-hover: var(--wb-accent-hover);
+  --link-external-color: var(--wb-accent);
+  --link-external-color-hover: var(--wb-accent-hover);
+  --link-unresolved-color: var(--wb-muted);
+  --checkbox-color: var(--wb-accent);
+  --checkbox-color-hover: var(--wb-accent-hover);
+  --checkbox-marker-color: var(--wb-on-accent);
+  --checkbox-border-color: color-mix(in srgb, var(--wb-muted) 75%, transparent);
+  --checkbox-border-color-hover: var(--wb-accent);
+  --checkbox-radius: 5px;
+  --checklist-done-color: var(--wb-muted);
+  --caret-color: var(--wb-accent);
+  --blockquote-border-color: color-mix(in srgb, var(--wb-accent) 45%, var(--wb-border));
+  --code-background: color-mix(in srgb, var(--wb-text) 6%, var(--wb-editor-bg));
+  --hr-color: var(--wb-border);
+  --inline-title-size: 1.95em;
+  --inline-title-weight: 700;
+  --inline-title-line-height: 1.2;
+  --h1-weight: 700; --h2-weight: 700; --h3-weight: 700;
+  --modal-background: var(--wb-card);
+  --prompt-background: var(--wb-card);
+}
+body.wb-skin .inline-title { letter-spacing: -0.014em; }
+body.wb-skin .workspace-tab-header.is-active { color: var(--wb-text); }
+
+/* ---- Tokens the Workbook panes read ------------------------------------------------ */
+/* Without the palette they follow whatever Obsidian theme is in use. */
+.workbook {
+  --radius: 8px;
+  --radius-card: 12px;
+  --ui-font: var(--font-interface);
+  --note-font: var(--font-text);
+  --code-font: var(--font-monospace);
+  --note-size: var(--font-text-size, 16px);
+  --sidebar-bg: var(--background-secondary);
+  --sidebar-text: var(--text-normal);
+  --sidebar-muted: var(--text-muted);
+  --sidebar-selected: var(--wb-sidebar-selected, color-mix(in srgb, var(--text-normal) 10%, transparent));
+  --list-bg: var(--background-primary);
+  --editor-bg: var(--background-primary);
+  --text: var(--text-normal);
+  --muted: var(--text-muted);
+  --border: var(--background-modifier-border);
+  --accent: var(--interactive-accent);
+  --accent-hover: var(--interactive-accent-hover);
+  --on-accent: var(--text-on-accent);
+  --card: var(--wb-card, var(--background-primary));
+  --link-active: var(--wb-link-active, color-mix(in srgb, var(--interactive-accent) 14%, transparent));
+  --saved: var(--wb-saved, var(--text-success));
+  --hover: color-mix(in srgb, var(--text) 6%, transparent);
+  --pressed: color-mix(in srgb, var(--text) 11%, transparent);
+  --side-hover: color-mix(in srgb, var(--sidebar-text) 8%, transparent);
+  --code-bg: color-mix(in srgb, var(--text) 6%, var(--editor-bg));
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.14), 0 1px 3px rgb(0 0 0 / 0.08);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  accent-color: var(--accent);
+  font: 13px/1.45 var(--ui-font);
+  color: var(--text);
+}
+/* Obsidian styles every <button>; Workbook's buttons are drawn by their own classes. */
+.workbook button { box-shadow: none; height: auto; min-height: 0; border-radius: 0; font-weight: inherit; justify-content: initial; }
+.workbook .icon-button { box-shadow: none; padding: 0; }
+.workbook .button { box-shadow: none; padding: 0 12px; }
+.workbook h2, .workbook h3 { line-height: inherit; }
+
+/* ---- The navigator ------------------------------------------------------------------ */
+.workspace-leaf-content[data-type="workbook-navigator"] .view-content.wb-nav {
+  padding: 0; overflow: hidden; height: 100%;
+  display: grid; grid-template-columns: var(--wb-side-w, 220px) 0 minmax(0, 1fr);
+  background: var(--list-bg);
+}
+.wb-nav > * { min-width: 0; min-height: 0; }
+.wb-nav > .sidebar { grid-column: 1; }
+.wb-nav > .note-list { grid-column: 3; border-right: 0; border-left: 1px solid var(--border); }
+.wb-nav > .wb-resizer { grid-column: 2; position: relative; z-index: 5; width: 9px; margin-left: -5px; cursor: col-resize; touch-action: none; }
+.wb-nav > .wb-resizer::after { content: ""; position: absolute; inset: 0 4px; background: transparent; transition: background-color 120ms var(--ease); }
+.wb-nav > .wb-resizer:hover::after, .wb-nav > .wb-resizer.is-dragging::after, .wb-nav > .wb-resizer:focus-visible::after { background: var(--accent); }
+.wb-nav > .wb-resizer:focus-visible { outline: none; }
+/* Narrow sidebar or a phone: one pane at a time. */
+.workspace-leaf-content[data-type="workbook-navigator"] .view-content.wb-nav.is-single { grid-template-columns: minmax(0, 1fr); }
+.wb-nav.is-single > * { grid-column: 1; }
+.wb-nav.is-single > .wb-resizer { display: none; }
+.wb-nav.is-single.show-side > .note-list, .wb-nav.is-single.show-list > .sidebar { display: none; }
+.wb-nav.is-single > .note-list { border-left: 0; }
+.workbook .list-head .wb-back { margin-left: -10px; flex: none; }
+.workbook .list-head-text { flex: 1; }
+.workbook .wb-more { display: flex; margin: 12px auto 4px; }
+.workbook .side-row, .workbook .note-row { cursor: pointer; }
+.is-mobile .workbook .side-row { height: 38px; font-size: 15px; }
+.is-mobile .workbook .note-row-title { font-size: 15px; }
+
+/* ---- Additions to the note view ---------------------------------------------------- */
+.workbook.wb-where { margin: 0 0 18px; user-select: none; -webkit-user-select: none; }
+.workbook.wb-where .note-chips { margin-top: 0; }
+.markdown-preview-view .workbook.wb-where { margin-top: -6px; }
+.workbook.wb-format { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 5; pointer-events: none; }
+/* Sits above Obsidian's status bar, which shares the bottom edge of the window. */
+.workbook.wb-format .format-bar { bottom: 36px; pointer-events: auto; box-shadow: 0 0 0 1px var(--border), var(--shadow); background: color-mix(in srgb, var(--editor-bg) 86%, transparent); }
+.view-action.wb-action.wb-on { color: var(--interactive-accent); }
+.view-action.wb-action.wb-on svg { fill: currentColor; }
+
+/* ---- Dialogs and search ------------------------------------------------------------- */
+.wb-dialog { display: grid; gap: 8px; margin-bottom: 12px; }
+.wb-dialog-input { width: 100%; }
+.wb-dialog-hint { margin: 0; color: var(--text-muted); font-size: var(--font-ui-small); }
+.wb-dialog-error { margin: 0; min-height: 1.2em; color: var(--text-error); font-size: var(--font-ui-small); }
+.workbook.wb-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
+.workbook .wb-icon-choice { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius); color: var(--text); }
+.workbook .wb-icon-choice:hover { background: var(--hover); }
+.workbook .wb-icon-choice.is-current { background: var(--link-active); color: var(--accent); }
+.wb-result-title { font-weight: 600; }
+.wb-result-sub { color: var(--text-muted); font-size: var(--font-ui-smaller); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Options and density ------------------------------------------------------------ */
+.workbook .wb-grow { flex: 1; }
+.workbook .side-top.is-empty { height: 10px; padding: 0; }
+.wb-setting-sub { padding-left: 24px; border-top: 0; padding-top: 4px; padding-bottom: 4px; }
+
+/* Compact: chosen in the settings, or automatic when the navigator is short of room. */
+.wb-nav.is-compact .side-top { height: 40px; }
+.wb-nav.is-compact .side-scroll { padding: 0 6px 8px; }
+.wb-nav.is-compact .side-row { height: 25px; gap: 7px; padding: 0 7px; font-size: 12.5px; }
+.wb-nav.is-compact .side-container.level-1 { padding-left: 22px; }
+.wb-nav.is-compact .side-heading { height: 22px; margin-top: 10px; }
+.wb-nav.is-compact .list-head { height: 40px; padding: 0 6px 0 12px; }
+.wb-nav.is-compact .list-head h2 { font-size: 13.5px; }
+.wb-nav.is-compact .list-head-actions { gap: 4px; }
+.wb-nav.is-compact .icon-button.is-round { width: 26px; height: 26px; }
+.wb-nav.is-compact .list-scroll { padding: 0 4px 8px; }
+.wb-nav.is-compact .note-row { padding: 7px 8px 6px; }
+.wb-nav.is-compact .note-row-title { font-size: 12.5px; }
+.wb-nav.is-compact .note-row-preview { font-size: 12px; margin-top: 1px; -webkit-line-clamp: 1; min-height: 0; }
+.wb-nav.is-compact .note-row-meta { margin-top: 2px; font-size: 11px; }
+
+/* The formatting bar shrinks with the note: a narrow pane gets smaller, tighter buttons,
+   and anything that still does not fit scrolls sideways instead of wrapping over the text. */
+.workbook.wb-format { container-type: inline-size; }
+.workbook.wb-format .format-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.workbook.wb-format.is-compact .format-bar { gap: 1px; padding: 2px 5px; border-radius: 9px; bottom: 32px; }
+.workbook.wb-format.is-compact .format-bar .icon-button { width: 24px; height: 24px; }
+.workbook.wb-format.is-compact .format-bar .icon-button.has-caret { width: auto; padding: 0 3px 0 4px; }
+.workbook.wb-format.is-compact .format-sep { width: 6px; }
+@container (max-width: 520px) {
+  .workbook.wb-format .format-bar { gap: 1px; padding: 2px 5px; border-radius: 9px; bottom: 32px; }
+  .workbook.wb-format .format-bar .icon-button { width: 24px; height: 24px; }
+  .workbook.wb-format .format-bar .icon-button.has-caret { width: auto; padding: 0 3px 0 4px; }
+  .workbook.wb-format .format-sep { width: 6px; }
+}
