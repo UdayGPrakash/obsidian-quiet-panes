@@ -3,10 +3,11 @@
 // are never involved. Skipped when Obsidian is not installed.
 //
 //   QUIET_PANES_SHOTS=1 npm test      also writes screenshots to docs/screenshots/
+//   QUIET_PANES_RELEASE=0.1.1 npm test    installs the published release instead of the local build
 //   OBSIDIAN_ASAR=/path/to/obsidian-1.15.1.asar npm test      runs a newer Obsidian
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import net from 'node:net';
@@ -16,6 +17,7 @@ import { chromium } from 'playwright-core';
 import { makeFixture } from '../scripts/make-vault.js';
 import { buildPlugin } from '../scripts/build.js';
 
+const REPO = 'UdayGPrakash/obsidian-quiet-panes';
 const OBSIDIAN = process.env.OBSIDIAN_BIN || '/Applications/Obsidian.app/Contents/MacOS/Obsidian';
 const installed = await fs.stat(OBSIDIAN).then(() => true, () => false);
 const root = path.resolve(import.meta.dirname, '..');
@@ -54,7 +56,7 @@ async function hashes(dir, rel = '') {
   return out;
 }
 
-test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed', timeout: 180_000 }, async (t) => {
+test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed', timeout: 300_000 }, async (t) => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'obsidian-quiet-panes-'));
   const vault = path.join(tmp, 'Fixture');
   const profile = path.join(tmp, 'profile');
@@ -62,7 +64,16 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   await makeFixture(vault);
   const dir = path.join(vault, '.obsidian', 'plugins', manifest.id);
   await fs.mkdir(dir, { recursive: true });
-  for (const f of ['main.js', 'manifest.json', 'styles.css']) await fs.copyFile(path.join(root, 'dist', f), path.join(dir, f));
+  // QUIET_PANES_RELEASE=0.1.1 tests the files published on GitHub for that version, the
+  // same ones Obsidian downloads on install, instead of the local build.
+  const release = process.env.QUIET_PANES_RELEASE;
+  if (release) {
+    execFileSync('gh', ['release', 'download', release, '--repo', REPO, '--dir', dir, '--pattern', 'main.js', '--pattern', 'manifest.json', '--pattern', 'styles.css']);
+    assert.equal(JSON.parse(await fs.readFile(path.join(dir, 'manifest.json'), 'utf8')).version, release);
+    t.diagnostic(`Installed from the published release ${release}`);
+  } else {
+    for (const f of ['main.js', 'manifest.json', 'styles.css']) await fs.copyFile(path.join(root, 'dist', f), path.join(dir, f));
+  }
   await fs.writeFile(path.join(vault, '.obsidian', 'community-plugins.json'), JSON.stringify(['periodic-notes', manifest.id]));
   await fs.mkdir(profile, { recursive: true });
   // Obsidian's installer runs the newest app package it finds in its profile. Point
@@ -94,6 +105,8 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await app.plugins.loadManifests();
     await app.plugins.enablePlugin(id);
   }, manifest.id);
+  // macOS shows native menus, which the page cannot see; use Obsidian's own for the test.
+  await page.evaluate(() => app.vault.setConfig('nativeMenus', false));
   await page.evaluate(() => window.resizeTo(1440, 900));
   await page.waitForSelector('.qp-nav .note-row');
   const version = await page.evaluate(() => {
@@ -133,6 +146,8 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     assert.deepEqual(await page.locator('.side-period .side-label').allTextContents(), ['Today', 'This Week', 'This Quarter']);
     await waitFor(() => page.locator('.note-row-preview:has-text("Quick thoughts")').count());
     assert.equal(await page.locator('.qp-nav .note-row').count(), 3);
+    // Pinned notes lead their notebook's list; the rest follow, newest first.
+    assert.deepEqual((await page.locator('.qp-nav .note-row').evaluateAll((els) => els.map((e) => !!e.querySelector('.note-row-flag')))), [true, true, false]);
     assert.ok(await page.evaluate(() => document.body.classList.contains('qp-skin')));
   });
 
@@ -315,6 +330,256 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
       document.body.classList.remove('theme-dark');
       document.body.classList.add('theme-light');
     });
+  });
+
+  // ---- everyday actions, driven through the interface ---------------------------------
+  const exists = (rel) => fs.stat(path.join(vault, rel)).then(() => true, () => false);
+  const menuItem = (label) => page.locator('.menu .menu-item').filter({ hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
+  const selectContainer = async (c) => {
+    await page.click(`.side-container[data-container="${c}"]`);
+    await waitFor(() => plugin((p, c) => p.store.ui.container === c, c));
+  };
+  const row = (title) => page.locator(`.qp-nav .note-row:has(.note-row-title:text-is("${title}"))`);
+  const fill = async (value, button) => {
+    await page.waitForSelector('.modal .qp-dialog-input');
+    await page.fill('.modal .qp-dialog-input', value);
+    if (button) await page.click(`.modal button:text-is("${button}")`);
+    else await page.keyboard.press('Enter');
+  };
+
+  await t.test('the list works from the keyboard and opens notes in a new tab', async () => {
+    await selectContainer('');
+    await row('Backlog to check later').click();
+    await waitFor(() => page.evaluate(() => app.workspace.getActiveFile()?.basename === 'Backlog to check later'));
+    await row('Backlog to check later').focus();
+    const first = await page.locator('.qp-nav .note-row .note-row-title').first().textContent();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Enter');
+    await waitFor(() => page.evaluate((t) => app.workspace.getActiveFile()?.basename === t, first));
+    const tabs = () => page.evaluate(() => app.workspace.getLeavesOfType('markdown').length);
+    const before = await tabs();
+    await row('Scratch').click({ button: 'right' });
+    await menuItem('Open in new tab').click();
+    await waitFor(async () => (await tabs()) === before + 1);
+    await page.evaluate(() => app.workspace.activeLeaf?.detach());
+  });
+
+  await t.test('a note can be renamed, moved and deleted from its menu', async () => {
+    await selectContainer('');
+    await row('Scratch').click({ button: 'right' });
+    await menuItem('Rename…').click();
+    await fill('bad/name');
+    await waitFor(async () => (await page.locator('.modal .qp-dialog-error').textContent()).length > 0);
+    assert.ok(await exists('Scratch.md'));
+    await fill('Loose thought', 'Rename');
+    await waitFor(() => exists('Loose thought.md'));
+    assert.ok(!(await exists('Scratch.md')));
+    await waitFor(() => row('Loose thought').count());
+
+    await row('Loose thought').click({ button: 'right' });
+    await menuItem('Move to…').click();
+    await page.waitForSelector('.prompt-input');
+    await page.keyboard.type('Workbook');
+    await waitFor(() => page.locator('.suggestion-item.is-selected:has-text("Workbook")').count());
+    await page.keyboard.press('Enter');
+    await waitFor(() => exists('Projects/Workbook/Loose thought.md'));
+    assert.equal(await read('Projects/Workbook/Loose thought.md'), 'Quick thoughts, no frontmatter, no trailing newline');
+    await waitFor(async () => (await row('Loose thought').count()) === 0);
+
+    await selectContainer('Projects/Workbook');
+    await row('Loose thought').click({ button: 'right' });
+    await menuItem('Delete…').click();
+    await page.click('.modal button:text-is("Cancel")');
+    assert.ok(await exists('Projects/Workbook/Loose thought.md'));
+    await row('Loose thought').click({ button: 'right' });
+    await menuItem('Delete…').click();
+    await page.click('.modal button:text-is("Move to trash")');
+    await waitFor(async () => !(await exists('Projects/Workbook/Loose thought.md')));
+    await waitFor(async () => (await row('Loose thought').count()) === 0);
+  });
+
+  await t.test('stacks and notebooks can be created, given an icon, renamed and deleted', async () => {
+    await page.click('.qp-nav [data-key="new-stack"]');
+    await fill('Trials', 'Create');
+    await waitFor(() => exists('Trials'));
+    const stack = page.locator('.side-container[data-container="Trials"]');
+    await stack.click({ button: 'right' });
+    await menuItem('New notebook…').click();
+    await fill('First', 'Create');
+    await waitFor(() => exists('Trials/First'));
+    const nb = page.locator('.side-container[data-container="Trials/First"]');
+    await waitFor(() => nb.count());
+    await nb.click({ button: 'right' });
+    await menuItem('New note here').click();
+    await waitFor(() => exists('Trials/First/Untitled.md'));
+    await waitFor(async () => (await nb.locator('.side-count').textContent()) === '1');
+
+    await nb.click({ button: 'right' });
+    await menuItem('Change icon…').click();
+    await page.click('.qp-icon-grid .qp-icon-choice >> nth=3');
+    const chosen = await waitFor(() => plugin((p) => p.settings.notebookIcons['Trials/First']));
+    await waitFor(() => nb.locator(`.icon-nb-${chosen}`).count());
+
+    await nb.click({ button: 'right' });
+    await menuItem('Rename…').click();
+    await fill('Second', 'Rename');
+    await waitFor(() => exists('Trials/Second/Untitled.md'));
+    await waitFor(() => plugin((p, c) => p.settings.notebookIcons['Trials/Second'] === c, chosen));
+
+    // Dragging a note onto a notebook moves it there.
+    await selectContainer('');
+    await page.evaluate(() => {
+      const from = [...document.querySelectorAll('.qp-nav .note-row')].find((r) => r.querySelector('.note-row-title').textContent === 'Typing test');
+      const to = document.querySelector('.side-container[data-container="Trials/Second"]');
+      const dataTransfer = new DataTransfer();
+      const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+      fire(from, 'dragstart');
+      fire(to, 'dragover');
+      fire(to, 'drop');
+      fire(from, 'dragend');
+    });
+    await waitFor(() => exists('Trials/Second/Typing test.md'));
+
+    await waitFor(async () => (await stack.locator('.side-count').textContent()) === '2');
+    await stack.click({ button: 'right' });
+    await menuItem('Delete…').click();
+    assert.match(await page.locator('.modal').textContent(), /2 notes move/);
+    await page.click('.modal button:text-is("Move to trash")');
+    await waitFor(async () => !(await exists('Trials')));
+    await waitFor(async () => (await stack.count()) === 0);
+    await waitFor(() => plugin((p) => !Object.keys(p.settings.notebookIcons).some((k) => k.startsWith('Trials'))));
+  });
+
+  await t.test('Today opens the daily note, with arrows to the days around it', async () => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await page.click('.qp-nav .side-period[data-period="day"]');
+    await waitFor(() => page.evaluate((n) => app.workspace.getActiveFile()?.basename === n, today));
+    assert.ok(await exists(`${today}.md`));
+    await waitFor(() => page.locator('.workspace-leaf.mod-active .daily-nav button').count());
+    assert.ok(await page.locator('.qp-nav .side-period[data-period="day"][aria-current="true"]').count());
+    // Opening it again must not make a second note.
+    await page.click('.qp-nav .side-period[data-period="day"]');
+    await sleep(300);
+    assert.ok(!(await exists(`${today} 1.md`)));
+  });
+
+  await t.test('the formatting bar menus, link, table and image all write what they should', async () => {
+    await plugin((p) => p.actions.createNote('', 'Bar test'));
+    await waitFor(() => page.evaluate(() => app.workspace.getActiveFile()?.basename === 'Bar test'));
+    const bar = '.workspace-leaf.mod-active .format-bar';
+    const doc = () => page.evaluate(() => app.workspace.activeEditor.editor.getValue());
+    await page.click('.workspace-leaf.mod-active .cm-content');
+    await page.keyboard.type('Title line');
+    await page.click(`${bar} button[aria-label="Heading"]`);
+    await menuItem('Heading 2').click();
+    assert.equal(await doc(), '## Title line');
+    await page.click(`${bar} button[aria-label="Heading"]`);
+    await menuItem('Normal text').click();
+    assert.equal(await doc(), 'Title line');
+    await page.click(`${bar} button[aria-label="List"]`);
+    await menuItem('Numbered list').click();
+    assert.equal(await doc(), '1. Title line');
+    await page.click(`${bar} button[aria-label="List"]`);
+    await menuItem('Bulleted list').click();
+    assert.equal(await doc(), '- Title line');
+    await page.click(`${bar} button[aria-label="List"]`);
+    await menuItem('Bulleted list').click();
+    assert.equal(await doc(), 'Title line');
+
+    await page.keyboard.press('End');
+    await page.keyboard.type(' docs');
+    await page.keyboard.press('Shift+Alt+ArrowLeft');
+    await page.click(`${bar} button[aria-label="Link"]`);
+    await fill('not a link');
+    await waitFor(async () => (await page.locator('.modal .qp-dialog-error').textContent()).length > 0);
+    await fill('https://example.com/docs', 'Add link');
+    await waitFor(async () => (await doc()) === 'Title line [docs](https://example.com/docs)');
+
+    await page.keyboard.press('End');
+    await page.click(`${bar} button[aria-label="Table"]`);
+    assert.match(await doc(), /\[docs\]\(https:\/\/example\.com\/docs\)\n\n\| Column 1 \| Column 2 \|\n\| --- \| --- \|\n\|  \|  \|/);
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    await page.setInputFiles(`${bar} input[type="file"]`, { name: 'pixel.png', mimeType: 'image/png', buffer: png });
+    await waitFor(() => exists('Attachments/pixel.png'));
+    await waitFor(async () => /!\[\[.*pixel\.png\]\]|!\[.*\]\(.*pixel\.png\)/.test(await doc()));
+    assert.deepEqual(await fs.readFile(path.join(vault, 'Attachments/pixel.png')), png);
+
+    // Reading view has no formatting bar; the chips stay.
+    await page.evaluate(async () => {
+      const view = app.workspace.activeLeaf.view;
+      await view.setState({ ...view.getState(), mode: 'preview' }, { history: false });
+    });
+    await waitFor(async () => (await page.locator(bar).count()) === 0);
+    assert.ok(await page.locator('.workspace-leaf.mod-active .qp-where .note-chip').count());
+    await page.evaluate(async () => {
+      const view = app.workspace.activeLeaf.view;
+      await view.setState({ ...view.getState(), mode: 'source' }, { history: false });
+    });
+    await waitFor(() => page.locator(bar).count());
+  });
+
+  await t.test('search can create a note, and every command is registered and works', async () => {
+    await selectContainer('Reference');
+    await page.click('.qp-nav [data-key="list-search"]');
+    await page.waitForSelector('.prompt-input');
+    await page.keyboard.type('Zebra crossing rules');
+    await waitFor(() => page.locator('.qp-result-title:has-text("Create “Zebra crossing rules”")').count());
+    await page.locator('.suggestion-item:has-text("Create “Zebra crossing rules”")').click();
+    await waitFor(() => exists('Reference/Zebra crossing rules.md'));
+    await waitFor(() => page.evaluate(() => app.workspace.getActiveFile()?.basename === 'Zebra crossing rules'));
+
+    const ids = await page.evaluate(() => Object.keys(app.commands.commands).filter((c) => c.startsWith('quiet-panes:')).sort());
+    assert.deepEqual(ids, ['daily-next', 'daily-previous', 'move-note', 'new-note', 'open-navigator', 'open-today', 'reveal-note', 'search', 'toggle-favourite', 'toggle-pin'].map((c) => `quiet-panes:${c}`));
+    assert.deepEqual(await page.evaluate(() => Object.values(app.commands.commands).filter((c) => c.id.startsWith('quiet-panes:') && c.hotkeys?.length).map((c) => c.id)), []);
+    await page.evaluate(() => app.commands.executeCommandById('quiet-panes:toggle-pin'));
+    await waitFor(async () => (await read('Reference/Zebra crossing rules.md')) === '---\npinned: true\n---\n');
+    await page.evaluate(() => app.commands.executeCommandById('quiet-panes:toggle-favourite'));
+    await waitFor(async () => (await read('Reference/Zebra crossing rules.md')) === '---\npinned: true\nfavorite: true\n---\n');
+    await waitFor(() => page.locator('.side-note:not(.is-pinned) .side-label:text-is("Zebra crossing rules")').count());
+    await page.evaluate(() => app.commands.executeCommandById('quiet-panes:toggle-pin'));
+    await page.evaluate(() => app.commands.executeCommandById('quiet-panes:toggle-favourite'));
+    await waitFor(async () => (await read('Reference/Zebra crossing rules.md')) === '');
+    await selectContainer('');
+    await page.evaluate(() => app.commands.executeCommandById('quiet-panes:reveal-note'));
+    await waitFor(() => plugin((p) => p.store.ui.container === 'Reference'));
+  });
+
+  await t.test('the settings page switches controls, and choices survive a restart of the plugin', async () => {
+    await page.click('.qp-nav [data-key="settings"]');
+    // Obsidian 1.8 shows settings in a dialog; newer versions open them in their own window.
+    const NAME = '.setting-item-name:text-is("Use Quiet Panes colours")';
+    const sp = await waitFor(async () => {
+      for (const p of browser.contexts()[0].pages()) if (await p.locator(NAME).count().catch(() => 0)) return p;
+      return null;
+    });
+    const item = (name) => sp.locator(`.setting-item:has(.setting-item-name:text-is("${name}"))`);
+    assert.equal(await item('Pinned').count(), 1);
+    await item('Pinned').locator('.checkbox-container').click();
+    await waitFor(async () => (await page.locator('.qp-nav .side-fold:has-text("Pinned")').count()) === 0);
+    await item('Density').locator('select:not(.is-measuring)').selectOption('compact');
+    await waitFor(() => page.locator('.qp-nav.is-compact').count());
+    await item('Use Quiet Panes colours').locator('.checkbox-container').click();
+    await waitFor(async () => (await item('Light palette').count()) === 0);
+    assert.ok(!(await page.evaluate(() => document.body.classList.contains('qp-skin'))));
+    await item('Use Quiet Panes colours').locator('.checkbox-container').click();
+    await item('Light palette').locator('select:not(.is-measuring)').selectOption('sand');
+    await waitFor(() => page.evaluate(() => document.body.classList.contains('qp-light-sand')));
+    await item('Bold').locator('.checkbox-container').click();
+    if (sp === page) await page.keyboard.press('Escape');
+    else await page.evaluate(() => app.setting.close());
+    await waitFor(async () => (await page.locator('.workspace-leaf.mod-active .format-bar button[aria-label="Bold"]').count()) === 0);
+    await shot('settings-applied');
+
+    const saved = JSON.parse(await read('.obsidian/plugins/quiet-panes/data.json'));
+    assert.deepEqual([saved.showPinned, saved.density, saved.lightTheme, saved.formatButtons.bold], [false, 'compact', 'sand', false]);
+    await page.evaluate((id) => app.plugins.disablePlugin(id).then(() => app.plugins.enablePlugin(id)), manifest.id);
+    await page.waitForSelector('.qp-nav.is-compact .note-row');
+    assert.equal(await page.locator('.qp-nav .side-fold:has-text("Pinned")').count(), 0);
+    assert.ok(await page.evaluate(() => document.body.classList.contains('qp-light-sand')));
+    await set({ showPinned: true, density: 'auto', lightTheme: 'paper', formatButtons: Object.fromEntries(['heading', 'task', 'list', 'bold', 'italic', 'highlight', 'link', 'table', 'image'].map((k) => [k, true])) });
+    assert.ok(await page.locator('.qp-nav [data-key="vault"]').count());
   });
 
   await t.test('disabling the plugin leaves nothing behind', async () => {
