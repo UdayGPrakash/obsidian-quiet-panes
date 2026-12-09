@@ -3,6 +3,14 @@
 Notable changes to Quiet Panes. Written by `npm run release` from the commit history;
 versions follow [semantic versioning](https://semver.org).
 
+## 0.3.3 - 2026-12-09
+
+### Fixed
+
+- Leave the next line alone when a selection ends at its start
+- Count everything in a folder before deleting it
+- Pin and favourite notes whose property key is quoted or commented
+
 ## 0.3.2 - 2026-12-09
 
 ### Fixed
