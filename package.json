@@ -11,7 +11,10 @@
     "dev": "node scripts/build.js --dev",
     "test": "node scripts/build.js && node --test --test-concurrency=1 test/*.test.js",
     "test:unit": "node scripts/build.js && node --test test/unit.test.js test/build.test.js",
-    "version": "node scripts/version.js && git add manifest.json versions.json"
+    "version": "node scripts/version.js",
+    "release": "node scripts/release.js",
+    "commits": "node scripts/commits.js --since",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "@codemirror/language": "^6.13.1",

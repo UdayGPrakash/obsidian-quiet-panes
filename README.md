@@ -6,6 +6,14 @@ formatting bar.
 
 ![Quiet Panes in Obsidian](docs/screenshots/paper.png)
 
+## Who it is for
+
+Quiet Panes is built for one way of working: capture into an Inbox, file into a shallow
+two-level set of folders (PARA's Projects, Areas, Resources and Archive fit exactly), keep a
+small working set pinned, and start the day from a daily note. If your vault is organised
+by tags, by a deep folder tree or around the graph, this is probably not the plugin for you.
+[The workflow](docs/workflow.md) describes it in full, with what the plugin does not try to do.
+
 ## What it adds
 
 - **Navigator** (left sidebar): Today and periodic notes, Pinned, Favourites, and your
@@ -68,6 +76,10 @@ the sidebar, widening the sidebar on first run, and reading the attachments fold
   keeps its exact formatting. Obsidian's own property editor may reformat it.
 - Not yet tested on phones and tablets. The formatting bar is desktop only.
 
+## Changes
+
+See the [changelog](CHANGELOG.md).
+
 ## Development
 
     npm install
@@ -79,8 +91,8 @@ in a temp folder. It never touches your Obsidian or your vaults. `QUIET_PANES_SH
 refreshes the screenshots; `OBSIDIAN_ASAR=/path/to/obsidian-x.y.z.asar npm test` runs
 against a newer Obsidian. Tested on 1.8.9 and 1.15.1.
 
-Rules: build DOM with `h()`, never `innerHTML`; no inline styles; no network access; every
-write to a note follows a deliberate user action.
+Commit messages follow Conventional Commits and releases are cut with `npm run release`.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 

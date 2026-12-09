@@ -121,3 +121,15 @@ test('every palette keeps text readable', () => {
     assert.ok(contrast(t['sidebar-text'], t['sidebar-bg']) >= 7, `${id} sidebar text`);
   }
 });
+
+test('commit messages are checked, and decide the next version and its changelog', async () => {
+  const { problem, bumpFor, notes } = await import('../scripts/commits.js');
+  for (const ok of ['feat: add tags to the list', 'fix(list): keep the open note highlighted', 'chore(release): 0.2.0', 'feat!: drop the old settings', 'Merge branch main']) assert.equal(problem(ok), null, ok);
+  for (const bad of ['Add tags', 'feature: tags', 'fix: something.', 'fix:no space', `feat: ${'x'.repeat(100)}`]) assert.ok(problem(bad), bad);
+  const c = (subject, body = '') => ({ subject, body });
+  assert.equal(bumpFor([c('docs: readme'), c('chore: deps')]), null);
+  assert.equal(bumpFor([c('fix: a'), c('docs: b')]), 'patch');
+  assert.equal(bumpFor([c('fix: a'), c('feat: b')]), 'minor');
+  assert.equal(bumpFor([c('fix: a', 'BREAKING CHANGE: settings reset')]), 'major');
+  assert.equal(notes([c('feat(list): sort by created date'), c('fix: keep focus'), c('chore: deps')]), '### Added\n\n- Sort by created date\n\n### Fixed\n\n- Keep focus');
+});

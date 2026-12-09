@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -40,4 +41,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/main.js dist/manifest.json dist/styles.css --title "$TAG" --generate-notes
+        run: |
+          # This version's section of CHANGELOG.md becomes the release notes.
+          awk -v v="$TAG" '$1=="##" && $2==v {on=1; next} $1=="##" {on=0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md" || { echo "CHANGELOG.md has no section for $TAG"; exit 1; }
+          gh release create "$TAG" dist/main.js dist/manifest.json dist/styles.css --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

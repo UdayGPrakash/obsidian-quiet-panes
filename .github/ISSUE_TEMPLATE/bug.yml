@@ -1,0 +1,25 @@
+name: Bug report
+description: Something in Quiet Panes does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Quiet Panes version
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Obsidian version and platform
+      placeholder: 1.15.1 on macOS
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Anything else
+      description: Other plugins or themes that might be involved, screenshots (no private notes, please).
