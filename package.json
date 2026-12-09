@@ -1,6 +1,6 @@
 {
   "name": "obsidian-quiet-panes",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "description": "Quiet Panes for Obsidian: browse your vault in three calm panes.",
   "type": "module",
   "engines": {

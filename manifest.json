@@ -1,7 +1,7 @@
 {
   "id": "quiet-panes",
   "name": "Quiet Panes",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "minAppVersion": "1.8.7",
   "description": "Browse your vault in three calm panes: pinned notes, favourites and notebooks, a note list with previews, and notes with notebook chips and a formatting bar.",
   "author": "Uday Prakash",

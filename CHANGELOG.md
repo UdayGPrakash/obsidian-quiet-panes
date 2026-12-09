@@ -3,6 +3,24 @@
 Notable changes to Quiet Panes. Written by `npm run release` from the commit history;
 versions follow [semantic versioning](https://semver.org).
 
+## 0.3.1 - 2026-12-09
+
+(0.3.0 was tagged by mistake without its version bump and was never published.)
+
+### Added
+
+- A short welcome card the first time Quiet Panes runs in a vault, explaining stacks, notebooks, Pinned and Favourites. Dismiss it with **Got it**.
+- 24 more notebook icons (63 in all).
+
+### Changed
+
+- All icons now come from Obsidian's built-in (Lucide) set, so they match the rest of the app and follow its themes. Icons you chose for notebooks are kept.
+
+### Fixed
+
+- A note opened in its own window now gets the Quiet Panes colours.
+- Menus opened from a pop-out window appear at the pointer.
+
 ## 0.2.0 - 2026-12-09
 
 ### Added
