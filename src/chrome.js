@@ -19,6 +19,7 @@ export class Chrome {
     this.app = plugin.app;
     this.records = new Map();
     this.timer = null;
+    this.settle = null;
   }
 
   start() {
@@ -32,12 +33,17 @@ export class Chrome {
     });
     this.refresh();
   }
+  // Obsidian announces a change of view mode before the view has finished switching, so one
+  // pass can read the old mode. A second, later pass settles it; both are cheap when nothing changed.
   schedule() {
     window.clearTimeout(this.timer);
+    window.clearTimeout(this.settle);
     this.timer = window.setTimeout(() => this.refresh(), 30);
+    this.settle = window.setTimeout(() => this.refresh(), 300);
   }
   stop() {
     window.clearTimeout(this.timer);
+    window.clearTimeout(this.settle);
     this.unsubscribe?.();
     for (const rec of this.records.values()) this.strip(rec);
     this.records.clear();
