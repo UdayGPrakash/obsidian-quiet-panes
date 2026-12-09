@@ -4,10 +4,15 @@ import { EditorSelection } from '@codemirror/state';
 const MARKER = /^(\s*)(?:[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)?/;
 const KIND = { task: /^\s*[-*+]\s+\[[ xX]\]\s/, bullet: /^\s*[-*+]\s+(?!\[[ xX]\]\s)/, ordered: /^\s*\d+[.)]\s/ };
 
-function selectedLines(state) {
+// The lines a selection covers. A selection that ends at the very start of a line (as a
+// whole-line selection does) has not selected anything on that line, so it is left out.
+export function selectedLines(state) {
   const lines = new Map();
   for (const r of state.selection.ranges) {
-    for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++) lines.set(n, state.doc.line(n));
+    const first = state.doc.lineAt(r.from).number;
+    let last = state.doc.lineAt(r.to);
+    if (!r.empty && r.to === last.from && last.number > first) last = state.doc.line(last.number - 1);
+    for (let n = first; n <= last.number; n++) lines.set(n, state.doc.line(n));
   }
   return [...lines.values()];
 }
