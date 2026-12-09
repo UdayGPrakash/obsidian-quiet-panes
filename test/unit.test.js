@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { taskInput, toggleWrap } from '../src/commands.js';
 import { setHeading, toggleList } from '../src/lib/format.js';
+import { countContents, trashSummary } from '../src/lib/contents.js';
 import { setFlag, getFlag } from '../src/lib/frontmatter.js';
 import { buildTree, containerOf, makeHiddenTest } from '../src/lib/model.js';
 import { normaliseSettings, DEFAULT_SETTINGS, FORMAT_BUTTONS } from '../src/lib/options.js';
@@ -65,6 +66,65 @@ test('headings and lists change only the line prefix', () => {
   assert.equal(text(l), 'one\n  - [ ] two');
   toggleList('task')(l);
   assert.equal(text(l), 'one\n  two');
+});
+
+test('a selection that ends at the start of a line leaves that line alone', () => {
+  // "one\n" selected: from 0 to 4, where 4 is the start of "two".
+  const h = editor('one\ntwo\nthree', 0, 4);
+  setHeading(2)(h);
+  assert.equal(text(h), '## one\ntwo\nthree');
+  const l = editor('one\ntwo\nthree', 0, 8);
+  toggleList('bullet')(l);
+  assert.equal(text(l), '- one\n- two\nthree');
+  // Selected backwards, it is the same selection.
+  const back = editor('one\ntwo\nthree', 4, 0);
+  toggleList('task')(back);
+  assert.equal(text(back), '- [ ] one\ntwo\nthree');
+  // A caret at the start of a line still means that line.
+  const caret = editor('one\ntwo', 4);
+  setHeading(1)(caret);
+  assert.equal(text(caret), 'one\n# two');
+  // Ending anywhere past the start of a line includes it.
+  const part = editor('one\ntwo', 0, 5);
+  setHeading(1)(part);
+  assert.equal(text(part), '# one\n# two');
+});
+
+test('a quoted key or a trailing comment is still the same property', () => {
+  for (const key of ['"pinned"', "'pinned'", 'pinned']) {
+    const off = `---\ntitle: x\n${key}: false # for now\ntags: [a]\n---\nBody\n`;
+    const on = setFlag(off, 'pinned', true);
+    assert.equal(on, `---\ntitle: x\n${key}: true # for now\ntags: [a]\n---\nBody\n`, key);
+    assert.equal(getFlag(on, 'pinned'), true, key);
+    assert.equal(setFlag(on, 'pinned', true), on, key);
+    assert.equal(setFlag(on, 'pinned', false), '---\ntitle: x\ntags: [a]\n---\nBody\n', key);
+  }
+  assert.equal(getFlag('---\n"favorite": true   # keep\n---\n', 'favorite'), true);
+  // An empty value gets a space before true; other spacing is kept.
+  assert.equal(setFlag('---\npinned:\nx: 1\n---\n', 'pinned', true), '---\npinned: true\nx: 1\n---\n');
+  assert.equal(setFlag('---\npinned :   no\n---\n', 'pinned', true), '---\npinned :   true\n---\n');
+  // A repeated key never gains a third line, and clearing removes each one.
+  const twice = '---\npinned: false\n"pinned": false\nx: 1\n---\n';
+  assert.equal(setFlag(twice, 'pinned', true), '---\npinned: true\n"pinned": true\nx: 1\n---\n');
+  assert.equal(setFlag(twice, 'pinned', false), '---\nx: 1\n---\n');
+  // Only a top-level key counts, and other keys that merely contain the name are not touched.
+  const nested = '---\nmeta:\n  pinned: true\nunpinned: true\n---\n';
+  assert.equal(getFlag(nested, 'pinned'), false);
+  assert.equal(setFlag(nested, 'pinned', false), nested);
+  assert.equal(setFlag(nested, 'pinned', true), '---\nmeta:\n  pinned: true\nunpinned: true\npinned: true\n---\n');
+  // Windows line endings survive.
+  assert.equal(setFlag('---\r\n"pinned": false\r\n---\r\nBody', 'pinned', true), '---\r\n"pinned": true\r\n---\r\nBody');
+});
+
+test('deleting a folder counts everything in it, hidden or not', () => {
+  const file = (name) => ({ name, extension: name.split('.').pop() });
+  const folder = { children: [file('a.md'), file('b.MD'), { children: [file('c.md'), file('shot.png'), { children: [] }] }, file('sheet.pdf')] };
+  assert.deepEqual(countContents(folder), { notes: 3, others: 2 });
+  assert.equal(trashSummary('stack', { notes: 3, others: 2 }), 'It moves to the trash with everything inside it: 3 notes and 2 other files.');
+  assert.equal(trashSummary('notebook', { notes: 1, others: 1 }), 'It moves to the trash with everything inside it: 1 note and 1 other file.');
+  assert.equal(trashSummary('notebook', { notes: 0, others: 2 }), 'It moves to the trash with everything inside it: 2 files.');
+  assert.equal(trashSummary('notebook', { notes: 2, others: 0 }), 'It moves to the trash with everything inside it: 2 notes.');
+  assert.equal(trashSummary('stack', { notes: 0, others: 0 }), 'The stack is empty. It moves to the trash.');
 });
 
 test('pin and favourite edit one frontmatter line and keep every other byte', () => {
