@@ -14,7 +14,8 @@
     "version": "node scripts/version.js",
     "release": "node scripts/release.js",
     "commits": "node scripts/commits.js --since",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "bench": "node scripts/bench.js"
   },
   "devDependencies": {
     "@codemirror/language": "^6.13.1",
