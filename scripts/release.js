@@ -28,7 +28,13 @@ if (bad.length) fail(`These commits are not Conventional Commits:\n${bad.map((c)
 const bump = forced ?? bumpFor(commits);
 if (!bump) fail(`No feat or fix since ${tag}, so there is nothing to release. Pass patch, minor or major to release anyway.`);
 
-const [major, minor, patch] = JSON.parse(fs.readFileSync('package.json', 'utf8')).version.split('.').map(Number);
+// The next version follows the newer of package.json and the last tag, so a tag that was
+// pushed without its version bump is stepped over instead of being reused.
+const parse = (v) => String(v).split('.').map(Number);
+const newer = (a, b) => (a.find((n, i) => n !== b[i]) ?? 0) > (b[a.findIndex((n, i) => n !== b[i])] ?? 0);
+const fromPackage = parse(JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
+const fromTag = /^\d+\.\d+\.\d+$/.test(tag ?? '') ? parse(tag) : [0, 0, 0];
+const [major, minor, patch] = newer(fromTag, fromPackage) ? fromTag : fromPackage;
 // Before 1.0 a breaking change moves the minor version, as semver allows.
 const kind = bump === 'major' && major === 0 ? 'minor' : bump;
 const next = kind === 'major' ? `${major + 1}.0.0` : kind === 'minor' ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`;
