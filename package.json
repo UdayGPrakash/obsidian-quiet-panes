@@ -2,7 +2,6 @@
   "name": "workbook-obsidian",
   "version": "0.1.0",
   "description": "Workbook for Obsidian: a calm three-pane notes layout as an Obsidian plugin.",
-  "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -20,5 +19,6 @@
     "@codemirror/view": "^6.44.2",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.65.2"
-  }
+  },
+  "license": "MIT"
 }

@@ -40,7 +40,7 @@ Until the plugin is in Obsidian's community list:
   into `<vault>/.obsidian/plugins/workbook/`, then enable Workbook under
   **Settings → Community plugins**.
 - **With BRAT** (keeps it updated): add this repository in the BRAT plugin. The repository
-  must be public for BRAT to read it without a token.
+  is `UdayGPrakash/workbook-obsidian`.
 
 ## Updating and releases
 
@@ -77,3 +77,7 @@ against a newer Obsidian. Tested on 1.8.9 and 1.15.1.
 
 Rules: build DOM with `h()`, never `innerHTML`; no inline styles; no network access; every
 write to a note follows a deliberate user action.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
