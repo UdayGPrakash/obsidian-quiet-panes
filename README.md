@@ -20,6 +20,7 @@ by tags, by a deep folder tree or around the graph, this is probably not the plu
   folders as Inbox (notes at the top level), stacks (top-level folders) and notebooks
   (folders inside them). Deeper folders roll up into their notebook.
 - **Note list**: title, preview, date. Drag a note onto a notebook to move it.
+- **Icons** come from Obsidian's own set, so they follow your theme. Right-click a notebook to give it one of 63 icons.
 - **On a note**: pin and favourite buttons, chips showing where the note lives, previous
   and next arrows on daily notes, and a floating formatting bar.
 - **Typing `[]`** at the start of a line starts a checklist item.
