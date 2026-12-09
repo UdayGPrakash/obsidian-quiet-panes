@@ -452,9 +452,13 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await waitFor(() => exists('Trials/Second/Typing test.md'));
 
     await waitFor(async () => (await stack.locator('.side-count').textContent()) === '2');
+    // The question counts everything that goes, not only the notes the navigator shows.
+    await fs.writeFile(path.join(vault, 'Trials/Second/diagram.png'), Buffer.from('iVBORw0KGgo=', 'base64'));
+    await waitFor(() => page.evaluate(() => !!app.vault.getAbstractFileByPath('Trials/Second/diagram.png')));
+    assert.equal(await stack.locator('.side-count').textContent(), '2');
     await stack.click({ button: 'right' });
     await menuItem('Delete…').click();
-    assert.match(await page.locator('.modal').textContent(), /2 notes move/);
+    assert.match(await page.locator('.modal').textContent(), /everything inside it: 2 notes and 1 other file\./);
     await page.click('.modal button:text-is("Move to trash")');
     await waitFor(async () => !(await exists('Trials')));
     await waitFor(async () => (await stack.count()) === 0);

@@ -3,6 +3,7 @@
 // the same events they would for a change made in Obsidian itself.
 import { Notice, TFile, TFolder, normalizePath } from 'obsidian';
 import { setFlag } from './lib/frontmatter.js';
+import { countContents, trashSummary } from './lib/contents.js';
 import { PERIODS, dailyPath, startOfPeriod, fillTemplate } from './lib/daily.js';
 import { basename, dirname, titleOf } from './lib/links.js';
 import { validateName } from './lib/constants.js';
@@ -211,11 +212,10 @@ export class Actions {
   async trashFolder(path) {
     const folder = this.folder(path);
     if (!folder) return;
-    const count = this.store.visibleNotes().filter((n) => n.path.startsWith(path + '/')).length;
     const kind = path.includes('/') ? 'notebook' : 'stack';
     const ok = await confirmModal(this.app, {
       title: `Delete the ${kind} “${folder.name}”?`,
-      body: `${count ? `Its ${count} ${count === 1 ? 'note moves' : 'notes move'}` : 'It moves'} to the trash with everything inside it.`,
+      body: trashSummary(kind, countContents(folder)),
       confirm: 'Move to trash',
       danger: true,
     });
