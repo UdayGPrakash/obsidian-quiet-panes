@@ -1,6 +1,6 @@
 /* The parts Quiet Panes adds to a note: notebook chips under the title and the formatting bar. */
 .note-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.note-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px; font: 500 12.5px var(--ui-font); color: color-mix(in srgb, var(--text) 80%, var(--muted)); background: color-mix(in srgb, var(--text) 8%, transparent); transition: background-color 120ms var(--ease); }
+.note-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px; font: 500 12.5px var(--ui-font); color: color-mix(in srgb, var(--text) 80%, var(--muted)); background: color-mix(in srgb, var(--text) 8%, transparent); transition: background-color var(--qp-dur, 120ms) var(--ease); }
 button.note-chip:hover { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
 .note-chip:focus-visible { border-radius: 999px; }
 .note-chip.is-today { padding: 0 10px; }

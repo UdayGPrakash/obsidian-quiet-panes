@@ -9,7 +9,7 @@
 
 /* Rows are flat with a hairline between them. The open note gets a neutral fill and an
    accent bar down its left edge. */
-.note-row { padding: 12px 10px 11px; border-radius: 0; cursor: default; position: relative; transition: background-color 100ms var(--ease); }
+.note-row { padding: 12px 10px 11px; border-radius: 0; cursor: default; position: relative; transition: background-color var(--qp-dur-fast, 100ms) var(--ease); }
 .note-row + .note-row::before { content: ""; position: absolute; left: 10px; right: 10px; top: -0.5px; border-top: 1px solid var(--border); }
 .note-row:hover { background: var(--hover); border-radius: 6px; }
 .note-row.is-open { background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 2px 8px 8px 2px; box-shadow: inset 3px 0 0 var(--accent); }

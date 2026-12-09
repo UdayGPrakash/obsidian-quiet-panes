@@ -115,7 +115,7 @@ body.qp-skin .workspace-tab-header.is-active { color: var(--qp-text); }
 .qp-nav > .sidebar { grid-column: 1; }
 .qp-nav > .note-list { grid-column: 3; border-right: 0; border-left: 1px solid var(--border); }
 .qp-nav > .qp-resizer { grid-column: 2; position: relative; z-index: 5; width: 9px; margin-left: -5px; cursor: col-resize; touch-action: none; }
-.qp-nav > .qp-resizer::after { content: ""; position: absolute; inset: 0 4px; background: transparent; transition: background-color 120ms var(--ease); }
+.qp-nav > .qp-resizer::after { content: ""; position: absolute; inset: 0 4px; background: transparent; transition: background-color var(--qp-dur, 120ms) var(--ease); }
 .qp-nav > .qp-resizer:hover::after, .qp-nav > .qp-resizer.is-dragging::after, .qp-nav > .qp-resizer:focus-visible::after { background: var(--accent); }
 .qp-nav > .qp-resizer:focus-visible { outline: none; }
 /* Narrow sidebar or a phone: one pane at a time. */
@@ -201,3 +201,9 @@ body.qp-skin .workspace-tab-header.is-active { color: var(--qp-text); }
 .quiet-panes.qp-nav .qp-welcome li strong { color: var(--sidebar-text); font-weight: 600; }
 .quiet-panes.qp-nav .qp-welcome-actions { display: flex; align-items: center; gap: 12px; font-size: 12px; }
 .quiet-panes.qp-nav .qp-welcome-actions .button { height: 24px; padding: 0 10px; font-size: 12px; }
+
+/* Reduced motion: every transition in the plugin takes its duration from these two
+   variables, so they are shortened here instead of overriding each rule. */
+@media (prefers-reduced-motion: reduce) {
+  .quiet-panes, .qp-nav { --qp-dur: 0.01ms; --qp-dur-fast: 0.01ms; }
+}

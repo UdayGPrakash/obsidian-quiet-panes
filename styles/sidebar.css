@@ -17,7 +17,7 @@
 .side-heading.is-folding { padding-left: 4px; }
 .side-fold { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 6px; border-radius: 6px; font: inherit; color: inherit; }
 .side-fold:hover { background: var(--side-hover); color: var(--sidebar-text); }
-.side-fold .twisty { margin: 0; opacity: 0; transition: opacity 120ms var(--ease); }
+.side-fold .twisty { margin: 0; opacity: 0; transition: opacity var(--qp-dur, 120ms) var(--ease); }
 .side-fold:hover .twisty, .side-fold:focus-visible .twisty, .side-fold[aria-expanded="false"] .twisty { opacity: 1; }
 .side-heading .side-count { padding-right: 8px; }
 .side-heading h2 { font-size: 12px; font-weight: 550; color: var(--sidebar-muted); }
@@ -25,7 +25,7 @@
 .side-heading .icon-button:hover { background: var(--side-hover); color: var(--sidebar-text); }
 .side-empty { padding: 2px 10px 6px; font-size: 12px; line-height: 1.4; color: var(--sidebar-muted); }
 
-.side-row { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; font-size: 13.5px; border-radius: var(--radius); cursor: default; color: var(--sidebar-text); position: relative; transition: background-color 100ms var(--ease); }
+.side-row { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; font-size: 13.5px; border-radius: var(--radius); cursor: default; color: var(--sidebar-text); position: relative; transition: background-color var(--qp-dur-fast, 100ms) var(--ease); }
 .side-row .icon { color: var(--sidebar-muted); }
 .side-row:hover { background: var(--side-hover); }
 .side-row.is-selected, .side-row.is-open { background: var(--sidebar-selected); }
@@ -36,7 +36,7 @@
 .side-container[data-container=""] .side-count { color: var(--sidebar-text); font-weight: 600; }
 .side-container.level-1 { padding-left: 30px; }
 .twisty { width: 14px; height: 20px; margin: 0 -3px 0 -3px; display: grid; place-items: center; border-radius: 4px; flex: none; }
-.twisty .icon { transition: rotate 120ms var(--ease); }
+.twisty .icon { transition: rotate var(--qp-dur, 120ms) var(--ease); }
 .twisty.is-open .icon { rotate: 90deg; }
 .twisty:not(.is-empty):hover { background: var(--side-hover); }
 .side-row.is-dragging { opacity: 0.5; }
