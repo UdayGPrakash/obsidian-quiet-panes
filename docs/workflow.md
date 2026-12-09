@@ -8,7 +8,7 @@ trees, will serve you better.
 ## In one paragraph
 
 You capture into an **Inbox**, file notes into a **shallow, two-level** set of folders,
-keep a **small working set pinned**, keep **reference notes one click away**, and start
+**pin what needs your attention**, keep **favourites one click away**, and start
 each day from a **daily note**. You read and write one note at a time, and you find things
 by where they live or by searching, not by browsing a graph or a tag tree.
 
@@ -19,12 +19,19 @@ by where they live or by searching, not by browsing a graph or a tag tree.
 | Jot something down without deciding where it goes | **Inbox** | a note at the top level of the vault |
 | Group work by broad kind | **Stack** | a top-level folder |
 | Keep the notes for one project or topic together | **Notebook** | a folder inside a stack |
-| Keep the two or three notes you work out of at hand | **Pinned** | `pinned: true` in the note |
-| Keep things you look up often close | **Favourites** | `favorite: true` in the note |
+| Put a note in front of you until you have dealt with it | **Pinned** | `pinned: true` in the note |
+| Keep the things you come back to again and again close | **Favourites** | `favorite: true` in the note |
 | Start the day, log as you go | **Today** | your daily note (and weekly, monthly, quarterly if you use Periodic Notes) |
 
 Nothing is stored outside your notes and folders except the order of pinned notes and the
 icons you give notebooks. Stop using the plugin and the structure is still plain folders.
+
+## Pinned and Favourites are different things
+
+- **Pinned is temporary and demanding.** You pin a note because you have to come back and
+  take care of it. It stays in your face until you unpin it.
+- **Favourites are permanent and quiet.** They are the notes you like having one click away.
+  Nothing about them asks for attention, and they keep their normal place in their notebook.
 
 ## It fits PARA, and things like it
 
@@ -54,10 +61,12 @@ not to navigate a tree.
 ## A day with it
 
 1. **Open Today.** The daily note is the top row of the sidebar. Write the plan there.
-2. **Work from Pinned.** A "Currently working on" note and a backlog note are typical.
-   Pin a project note while the project is live; unpin it when it ships.
+2. **Deal with what is pinned.** Pinning means "this needs me". A pinned note shows in the
+   sidebar and leads the list of its own notebook, so it is in front of you wherever you
+   look. Unpin it when it is handled.
 3. **Capture into the Inbox.** New thoughts go in as top-level notes. Don't file yet.
-4. **Look things up in Favourites.** Checklists, reference tables, people notes.
+4. **Go back to Favourites.** Notes you return to again and again: checklists, reference
+   tables, people notes. Favourites stay in the sidebar and do not change the list order.
 5. **File when the Inbox gets long.** Drag notes from the list onto a notebook.
 6. **Find by place or by search.** Click a stack to see everything in it, newest first,
    with previews; or search titles and text.

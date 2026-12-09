@@ -10,7 +10,7 @@ formatting bar.
 
 Quiet Panes is built for one way of working: capture into an Inbox, file into a shallow
 two-level set of folders (PARA's Projects, Areas, Resources and Archive fit exactly), keep a
-small working set pinned, and start the day from a daily note. If your vault is organised
+pin what needs your attention, and start the day from a daily note. If your vault is organised
 by tags, by a deep folder tree or around the graph, this is probably not the plugin for you.
 [The workflow](docs/workflow.md) describes it in full, with what the plugin does not try to do.
 
@@ -26,7 +26,7 @@ by tags, by a deep folder tree or around the graph, this is probably not the plu
 - **Search** across titles and text, from the list or the command palette.
 - **Quiet Panes colours**: two light and two dark palettes, or keep your own Obsidian theme.
 
-Pinned and favourite are stored in the note itself as `pinned: true` and `favorite: true`
+A pinned note also leads the list of its own notebook (there is a setting to turn that off); a favourite keeps its normal place. Pinned and favourite are stored in the note itself as `pinned: true` and `favorite: true`
 properties, so they travel with the vault.
 
 ## Settings

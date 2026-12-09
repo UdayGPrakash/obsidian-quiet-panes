@@ -188,3 +188,7 @@ body.qp-skin .workspace-tab-header.is-active { color: var(--qp-text); }
   .quiet-panes.qp-format .format-bar .icon-button.has-caret { width: auto; padding: 0 3px 0 4px; }
   .quiet-panes.qp-format .format-sep { width: 6px; }
 }
+
+/* Rows that are scrolled out of sight are not laid out or painted until they come near. */
+.qp-nav .note-row { content-visibility: auto; contain-intrinsic-size: auto 84px; }
+.qp-nav.is-compact .note-row { contain-intrinsic-size: auto 52px; }

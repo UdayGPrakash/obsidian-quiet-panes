@@ -44,3 +44,13 @@ export function headingsOf(text) {
   }
   return out;
 }
+
+// The text shown under a note's title in the list. A note that opens with its own title as
+// a heading would only say the title twice, so that heading is left out.
+export function previewText(text, title, length) {
+  const fm = frontmatterRange(text);
+  let body = fm ? text.slice(fm.end) : text;
+  const first = body.match(/^\s*#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)/);
+  if (first && first[1].trim().toLowerCase() === String(title).trim().toLowerCase()) body = body.slice(first[0].length);
+  return stripMarkdown(body).slice(0, length);
+}

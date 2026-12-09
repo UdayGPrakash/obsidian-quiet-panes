@@ -111,8 +111,14 @@ export class Chrome {
       rec.wheres = [];
       return;
     }
+    // The chips sit inside the editor, so they are rebuilt only when what they show has
+    // changed; touching them on every save would make the editor measure itself again.
+    const daily = settings.dailyNav ? store.dailyInfo(path) : null;
+    const sig = [path, meta.container, meta.from, daily?.prev, daily?.next, daily?.isToday, (meta.container ? meta.container.split('/') : ['']).map((_, i, all) => store.containerIcon(all.slice(0, i + 1).join('/'))).join(',')].join('\u001f');
     for (const title of view.containerEl.querySelectorAll('.inline-title')) {
       let host = title.nextElementSibling;
+      if (host?.classList.contains('qp-where') && !rec.wheres.includes(host)) rec.wheres.push(host);
+      if (host?.classList.contains('qp-where') && host.dataset.sig === sig && host.firstChild) continue;
       if (!host?.classList.contains('qp-where')) {
         host = h('div', { class: 'quiet-panes qp-where', contentEditable: 'false' });
         title.after(host);
@@ -128,14 +134,14 @@ export class Chrome {
       }, icon(store.containerIcon(target), { size: 13 }), h('span', null, label));
       const chips = parts.length ? parts.map((p, i) => chip(p, parts.slice(0, i + 1).join('/'))) : [chip('Inbox', '')];
       if (meta.from) chips.push(h('span', { class: 'note-chip is-static', title: `In the folder ${meta.from}` }, `from ${meta.from}`));
-      const daily = store.dailyInfo(path);
-      if (daily && settings.dailyNav) {
+      if (daily) {
         chips.push(h('span', { class: 'daily-nav' },
           iconButton('back', 'Previous daily note', { class: 'icon-button is-small', disabled: !daily.prev, onClick: () => daily.prev && actions.openNote(daily.prev) }),
           iconButton('forward', 'Next daily note', { class: 'icon-button is-small', disabled: !daily.next, onClick: () => daily.next && actions.openNote(daily.next) })));
         if (!daily.isToday) chips.push(h('button', { type: 'button', class: 'note-chip is-today', title: 'Open today’s daily note', onClick: () => actions.openToday() }, 'Today'));
       }
       host.replaceChildren(h('div', { class: 'note-chips' }, chips));
+      host.dataset.sig = sig;
     }
   }
 

@@ -53,6 +53,7 @@ export class QuietPanesSettingTab extends PluginSettingTab {
     heading('Note list', 'The right pane of the navigator.');
     toggle('New note button', 'The round compose button above the list.', 'showNewNote');
     toggle('Search button', 'The round search button above the list.', 'showSearch');
+    toggle('Pinned notes first', 'Pinned notes lead the list of their notebook, above newer notes.', 'pinnedFirst');
     toggle('Previews', 'The first lines of each note under its title.', 'showPreviews');
     toggle('Dates', 'When each note last changed.', 'showDates');
     toggle('Pin and favourite marks', 'The small pin and star on a note’s row.', 'showFlags');

@@ -1,7 +1,7 @@
 // The Quiet Panes navigator: a sidebar (pinned notes, favourites, stacks and notebooks) next
 // to a note list with previews. It lives in Obsidian's left sidebar. Wide, it shows both
 // panes; narrow (or on a phone), one pane at a time.
-import { ItemView, Keymap, Platform } from 'obsidian';
+import { ItemView, Keymap, Menu, Platform } from 'obsidian';
 import { h, icon, roving, resetRoving, keepFocus, listDate } from './lib/dom.js';
 import { iconButton } from './buttons.js';
 import { showMenu } from './dialogs.js';
@@ -26,6 +26,8 @@ export class QuietPanesView extends ItemView {
     this.limit = PAGE;
     this.single = false;
     this.compact = false;
+    this.stale = false;
+    this.rows = new Map();
   }
   getViewType() {
     return VIEW_TYPE;
@@ -51,8 +53,17 @@ export class QuietPanesView extends ItemView {
     this.bindResizer();
     this.unsubscribe = this.store.subscribe((topics) => {
       if (topics.has('selection')) this.limit = PAGE;
+      // Nothing is drawn while the navigator is out of sight (sidebar collapsed, or another
+      // tab in front); it catches up when it is shown again.
+      if (this.contentEl.offsetParent === null) {
+        this.stale = true;
+        return;
+      }
       // A settings change can alter the density; measure() renders when it does.
-      if (!this.measure()) this.render();
+      if (this.measure()) return;
+      // New previews only touch the list.
+      if (topics.size === 1 && topics.has('previews')) this.renderList();
+      else this.render();
     });
     this.observer = new ResizeObserver(() => this.measure());
     this.observer.observe(root);
@@ -71,7 +82,8 @@ export class QuietPanesView extends ItemView {
     const density = this.plugin.settings.density;
     const tight = w > 0 && !Platform.isMobile && ((!single && w < COMPACT_BELOW) || h < COMPACT_HEIGHT);
     const compact = density === 'compact' || (density === 'auto' && tight);
-    if (single === this.single && compact === this.compact) return false;
+    if (single === this.single && compact === this.compact && !(this.stale && w > 0)) return false;
+    this.stale = false;
     this.single = single;
     this.compact = compact;
     this.render();
@@ -132,11 +144,22 @@ export class QuietPanesView extends ItemView {
       { label: 'Move to…', icon: 'folder-input', onSelect: () => a.moveNoteDialog(note.path) },
       'separator',
       { label: 'Delete…', icon: 'trash-2', danger: true, onSelect: () => a.trashNote(note.path) },
-    ], (menu) => {
-      // Let Obsidian and other plugins add their own file actions (bookmark, merge, …).
-      const file = a.file(note.path);
-      if (file) this.app.workspace.trigger('file-menu', menu, file, 'quiet-panes-navigator', this.leaf);
-    });
+      'separator',
+      // Obsidian's and other plugins' file actions (bookmark, merge, reveal, …) would triple
+      // the length of this menu, so they sit one step away.
+      { label: 'More actions…', icon: 'more-horizontal', onSelect: () => this.fileMenu(at, note.path) },
+    ]);
+  }
+  fileMenu(at, path) {
+    const file = this.actions.file(path);
+    if (!file) return;
+    const menu = new Menu();
+    this.app.workspace.trigger('file-menu', menu, file, 'quiet-panes-navigator', this.leaf);
+    if (at instanceof MouseEvent) menu.showAtPosition({ x: at.clientX, y: at.clientY });
+    else {
+      const r = at.getBoundingClientRect();
+      menu.showAtPosition({ x: r.left, y: r.bottom + 4 });
+    }
   }
   folderMenu(at, path, isStack) {
     const a = this.actions;
@@ -338,11 +361,10 @@ export class QuietPanesView extends ItemView {
 
   // ---- note list ----------------------------------------------------------------------
 
-  noteRow(note) {
+  noteRow(note, preview) {
     const { store, actions } = this;
     const open = note.path === store.open;
     const opt = this.plugin.settings;
-    const preview = opt.showPreviews ? store.preview(note) : undefined;
     const location = !opt.showLocation ? null
       : note.container !== store.ui.container
         ? h('span', { class: 'note-row-from', title: `In the notebook ${store.containerLabel(note.container)}` }, icon(store.containerIcon(note.container), { size: 12 }), h('span', null, note.from || store.containerLabel(note.container)))
@@ -404,26 +426,75 @@ export class QuietPanesView extends ItemView {
       const c = store.ui.container;
       const notes = store.notesIn(c);
       const shown = notes.slice(0, this.limit);
-      const rows = shown.map((n) => this.noteRow(n));
+      // A row is rebuilt only when something it shows has changed. Most redraws follow a
+      // save of one note, so all the other rows are reused as they are.
+      const opt = this.plugin.settings;
+      // A row's date text depends only on its note's time and on what day it is now.
+      const shape = `${c}|${opt.showPreviews}${opt.showDates}${opt.showFlags}${opt.showLocation}|${new Date().toDateString()}`;
+      const cache = new Map();
+      const rows = shown.map((n) => {
+        const preview = opt.showPreviews ? store.preview(n) : undefined;
+        const sig = [shape, n.title, n.mtime, n.pinned, n.favorite, n.container, n.from, n.path === store.open, preview ?? '\u0000', store.containerIcon(n.container)].join('\u001f');
+        const hit = this.rows.get(n.path);
+        const row = hit?.sig === sig ? hit : { sig, el: this.noteRow(n, preview) };
+        cache.set(n.path, row);
+        return row.el;
+      });
+      this.rows = cache;
       if (notes.length > shown.length) {
-        rows.push(h('button', { type: 'button', class: 'button qp-more', onClick: () => {
-          this.limit += PAGE;
-          this.renderList();
-        } }, `Show ${Math.min(PAGE, notes.length - shown.length)} more of ${notes.length}`));
+        const more = `${notes.length}|${shown.length}`;
+        if (this.moreRow?.sig !== more) {
+          this.moreRow = { sig: more, el: h('button', { type: 'button', class: 'button qp-more', onClick: () => {
+            this.limit += PAGE;
+            this.renderList();
+          } }, `Show ${Math.min(PAGE, notes.length - shown.length)} more of ${notes.length}`) };
+        }
+        rows.push(this.moreRow.el);
       }
-      const scroll = h('div', { class: 'list-scroll', dataset: { scroll: 'list' }, role: 'list' }, notes.length ? rows : this.emptyState());
-      listEl.replaceChildren(
-        h('header', { class: 'list-head' },
+      // The header and the scrolling area stay in place between redraws, so the scroll
+      // position holds by itself and an unchanged list costs nothing to "draw".
+      const headSig = [c, store.containerLabel(c), store.containerIcon(c), this.single, opt.showNewNote, opt.showSearch].join('\u001f');
+      if (this.listHead?.sig !== headSig || !this.listHead.el.isConnected) {
+        this.listHead = { sig: headSig, el: h('header', { class: 'list-head' },
           this.single ? iconButton('back', 'Back to notebooks', { class: 'icon-button qp-back', dataset: { key: 'back' }, onClick: () => store.showPane('side') }) : null,
           h('div', { class: 'list-head-text' },
             icon(store.containerIcon(c), { size: 16 }),
             h('h2', null, store.containerLabel(c))),
           h('div', { class: 'list-head-actions' },
-            this.plugin.settings.showNewNote ? iconButton('compose', 'New note', { class: 'icon-button is-round', onClick: () => this.actions.createNote(c), dataset: { key: 'new-note' } }) : null,
-            this.plugin.settings.showSearch ? iconButton('search', 'Search notes', { class: 'icon-button is-round', onClick: () => this.plugin.openSearch(), dataset: { key: 'list-search' } }) : null)),
-        scroll,
-      );
-      resetRoving(scroll);
+            opt.showNewNote ? iconButton('compose', 'New note', { class: 'icon-button is-round', onClick: () => this.actions.createNote(c), dataset: { key: 'new-note' } }) : null,
+            opt.showSearch ? iconButton('search', 'Search notes', { class: 'icon-button is-round', onClick: () => this.plugin.openSearch(), dataset: { key: 'list-search' } }) : null)) };
+      }
+      if (!this.listScroll?.isConnected) this.listScroll = h('div', { class: 'list-scroll', dataset: { scroll: 'list' }, role: 'list' });
+      const scroll = this.listScroll;
+      if (listEl.firstElementChild !== this.listHead.el || listEl.lastElementChild !== scroll) listEl.replaceChildren(this.listHead.el, scroll);
+      if (!notes.length) {
+        if (this.emptyFor !== c || !scroll.querySelector('.empty')) scroll.replaceChildren(this.emptyState());
+        this.emptyFor = c;
+        return;
+      }
+      this.emptyFor = null;
+      // Move only what is out of place: after a save, that is the one note that rose to
+      // the top, not all 300 rows.
+      let changed = false;
+      let at = scroll.firstElementChild;
+      for (const r of rows) {
+        if (at === r) at = at.nextElementSibling;
+        else {
+          scroll.insertBefore(r, at);
+          changed = true;
+        }
+      }
+      while (at) {
+        const next = at.nextElementSibling;
+        at.remove();
+        at = next;
+        changed = true;
+      }
+      if (changed) resetRoving(scroll);
     });
+    // A different notebook starts at its top.
+    const now = store.ui.container;
+    if (this.shownContainer !== now && this.listScroll) this.listScroll.scrollTop = 0;
+    this.shownContainer = now;
   }
 }

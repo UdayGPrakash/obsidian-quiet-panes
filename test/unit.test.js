@@ -133,3 +133,10 @@ test('commit messages are checked, and decide the next version and its changelog
   assert.equal(bumpFor([c('fix: a', 'BREAKING CHANGE: settings reset')]), 'major');
   assert.equal(notes([c('feat(list): sort by created date'), c('fix: keep focus'), c('chore: deps')]), '### Added\n\n- Sort by created date\n\n### Fixed\n\n- Keep focus');
 });
+
+test('a preview leaves out a heading that only repeats the title', async () => {
+  const { previewText } = await import('../src/lib/preview.js');
+  assert.equal(previewText('---\npinned: true\n---\n# Design notes\n\nThree panes.', 'Design notes', 220), 'Three panes.');
+  assert.equal(previewText('# Something else\n\nBody', 'Design notes', 220).startsWith('Something else'), true);
+  assert.equal(previewText('Just text', 'Design notes', 4), 'Just');
+});

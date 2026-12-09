@@ -3,13 +3,14 @@
 // through Obsidian's Vault and MetadataCache; nothing here touches the file system itself.
 import { TFile, TFolder, normalizePath } from 'obsidian';
 import { buildTree, containerOf, makeHiddenTest } from './lib/model.js';
-import { stripMarkdown } from './lib/preview.js';
+import { stripMarkdown, previewText } from './lib/preview.js';
 import { PERIODS, periodicConfig, dailyPath, dateOfDaily, startOfPeriod } from './lib/daily.js';
 import { basename, dirname } from './lib/links.js';
 
 const UI_KEY = 'quiet-panes-ui';
 const DEFAULT_UI = { container: '', expandedStacks: [], collapsedSections: [], sideWidth: 220, pane: 'side' };
 const PREVIEW_LENGTH = 220;
+const PREVIEW_SOURCE = 6000;
 const isTrue = (v) => v === true || v === 'true' || v === 'True' || v === 'TRUE';
 
 export class Store {
@@ -73,7 +74,7 @@ export class Store {
     const later = () => this.schedule();
     plugin.registerEvent(app.vault.on('create', later));
     plugin.registerEvent(app.vault.on('delete', (file) => {
-      this.previews.delete(file.path);
+      this.deleted(file.path);
       later();
     }));
     plugin.registerEvent(app.vault.on('modify', later));
@@ -154,7 +155,10 @@ export class Store {
   // Inbox lists only its own.
   notesIn(container) {
     const inside = container && !container.includes('/') ? container + '/' : null;
-    return this.visibleNotes().filter((n) => n.container === container || (inside && n.container.startsWith(inside))).sort((a, b) => b.mtime - a.mtime);
+    const list = this.visibleNotes().filter((n) => n.container === container || (inside && n.container.startsWith(inside)));
+    const first = this.plugin.settings.pinnedFirst;
+    // Pinned notes are the ones that need attention, so they lead their notebook's list.
+    return list.sort((a, b) => (first ? Number(b.pinned) - Number(a.pinned) : 0) || b.mtime - a.mtime);
   }
   pinnedNotes() {
     const order = this.plugin.settings.pinnedOrder;
@@ -211,7 +215,8 @@ export class Store {
           const file = this.app.vault.getAbstractFileByPath(path);
           if (!(file instanceof TFile)) return;
           try {
-            const text = stripMarkdown(await this.app.vault.cachedRead(file)).slice(0, PREVIEW_LENGTH);
+            // Only the start of a note can end up in its preview; a long note is not parsed whole.
+            const text = previewText((await this.app.vault.cachedRead(file)).slice(0, PREVIEW_SOURCE), file.basename, PREVIEW_LENGTH);
             this.previews.set(path, { mtime: file.stat.mtime, text });
             changed = true;
           } catch {
@@ -268,6 +273,21 @@ export class Store {
   }
 
   // Keep stored paths pointing at the same things after a rename or move in Obsidian.
+  // Forget what was remembered about a deleted note or folder, so a later one with the
+  // same name does not inherit its icon or its place among the pinned notes.
+  deleted(path) {
+    const gone = (p) => p === path || p.startsWith(path + '/');
+    const s = this.plugin.settings;
+    const order = s.pinnedOrder.filter((p) => !gone(p));
+    const icons = Object.entries(s.notebookIcons).filter(([k]) => !gone(k));
+    if (order.length !== s.pinnedOrder.length || icons.length !== Object.keys(s.notebookIcons).length) {
+      s.pinnedOrder = order;
+      s.notebookIcons = Object.fromEntries(icons);
+      this.plugin.saveSettings();
+    }
+    for (const key of [...this.previews.keys()]) if (gone(key)) this.previews.delete(key);
+    if (gone(this.ui.container)) this.saveUi({ container: '' });
+  }
   renamed(file, oldPath) {
     const swap = (p) => (p === oldPath ? file.path : p.startsWith(oldPath + '/') ? file.path + p.slice(oldPath.length) : p);
     const s = this.plugin.settings;

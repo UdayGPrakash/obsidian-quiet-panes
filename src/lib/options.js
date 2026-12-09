@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS = {
   showDates: true,
   showFlags: true,
   showLocation: true,
+  pinnedFirst: true,
   // On a note
   pinButton: true,
   favouriteButton: true,
