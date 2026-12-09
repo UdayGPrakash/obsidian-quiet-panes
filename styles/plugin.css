@@ -192,3 +192,12 @@ body.qp-skin .workspace-tab-header.is-active { color: var(--qp-text); }
 /* Rows that are scrolled out of sight are not laid out or painted until they come near. */
 .qp-nav .note-row { content-visibility: auto; contain-intrinsic-size: auto 84px; }
 .qp-nav.is-compact .note-row { contain-intrinsic-size: auto 52px; }
+
+/* The first-run card at the top of the sidebar. */
+.quiet-panes.qp-nav .qp-welcome { margin: 2px 8px 12px; padding: 10px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--sidebar-text); }
+.quiet-panes.qp-nav .qp-welcome h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.quiet-panes.qp-nav .qp-welcome ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.quiet-panes.qp-nav .qp-welcome li { margin: 3px 0; padding: 0; font-size: 12px; line-height: 1.4; color: var(--sidebar-muted); }
+.quiet-panes.qp-nav .qp-welcome li strong { color: var(--sidebar-text); font-weight: 600; }
+.quiet-panes.qp-nav .qp-welcome-actions { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.quiet-panes.qp-nav .qp-welcome-actions .button { height: 24px; padding: 0 10px; font-size: 12px; }

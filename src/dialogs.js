@@ -23,7 +23,7 @@ export function showMenu(at, items, extend) {
     });
   }
   extend?.(menu);
-  if (at instanceof MouseEvent) menu.showAtMouseEvent(at);
+  if (typeof at.clientX === 'number') menu.showAtMouseEvent(at);
   else {
     const r = at.getBoundingClientRect();
     menu.showAtPosition({ x: r.left, y: r.bottom + 4 });

@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS = {
   pinnedOrder: [],
   notebookIcons: {},
   firstRunDone: false,
+  showWelcome: false,
 };
 
 // Settings arrive from data.json, which the user (or a sync conflict) can edit by hand.

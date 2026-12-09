@@ -138,6 +138,17 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await sleep(250);
   };
 
+  await t.test('a first run shows the welcome card once, and every icon is drawn by Obsidian', async () => {
+    await page.waitForSelector('.qp-nav .qp-welcome');
+    assert.match(await page.locator('.qp-nav .qp-welcome').textContent(), /Pin what needs your attention/);
+    await page.click('.qp-nav [data-key="welcome-close"]');
+    await waitFor(async () => (await page.locator('.qp-nav .qp-welcome').count()) === 0);
+    assert.equal(await plugin((p) => p.settings.showWelcome), false);
+    assert.equal(JSON.parse(await read('.obsidian/plugins/quiet-panes/data.json')).showWelcome, false);
+    const icons = await page.evaluate(() => [...document.querySelectorAll('.quiet-panes .icon')].map((e) => !!e.querySelector('svg.svg-icon')));
+    assert.ok(icons.length > 8 && icons.every(Boolean), 'an icon was left empty');
+  });
+
   await t.test('the navigator shows the vault as stacks and notebooks, with counts and previews', async () => {
     assert.equal(await page.locator('.qp-nav').count(), 1);
     assert.equal(await page.locator('.side-container[data-container=""] .side-count').textContent(), '3');
@@ -580,6 +591,21 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     assert.ok(await page.evaluate(() => document.body.classList.contains('qp-light-sand')));
     await set({ showPinned: true, density: 'auto', lightTheme: 'paper', formatButtons: Object.fromEntries(['heading', 'task', 'list', 'bold', 'italic', 'highlight', 'link', 'table', 'image'].map((k) => [k, true])) });
     assert.ok(await page.locator('.qp-nav [data-key="vault"]').count());
+  });
+
+  await t.test('a note in its own window gets the palette, the chips and the formatting bar', async () => {
+    await page.evaluate(() => app.workspace.openPopoutLeaf().openFile(app.vault.getAbstractFileByPath('Projects/Workbook/Design notes.md')));
+    const pop = await waitFor(async () => {
+      for (const p of browser.contexts()[0].pages()) if (p !== page && (await p.locator('.qp-where .note-chip').count().catch(() => 0))) return p;
+      return null;
+    });
+    const seen = await pop.evaluate(() => ({ skin: document.body.classList.contains('qp-skin'), icons: document.querySelectorAll('.qp-where .icon svg').length, bar: document.querySelectorAll('.qp-format').length }));
+    assert.deepEqual(seen, { skin: true, icons: 2, bar: 1 });
+    await set({ skin: false });
+    assert.equal(await pop.evaluate(() => document.body.classList.contains('qp-skin')), false);
+    await set({ skin: true });
+    await page.evaluate(() => app.workspace.floatingSplit?.children?.slice().forEach((w) => w.win?.close()));
+    await sleep(500);
   });
 
   await t.test('disabling the plugin leaves nothing behind', async () => {

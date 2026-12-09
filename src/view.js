@@ -14,6 +14,7 @@ const COMPACT_BELOW = 560;
 const COMPACT_HEIGHT = 520;
 const PAGE = 300;
 const PERIOD_ICONS = { day: 'nb-sun', week: 'nb-calendar', month: 'nb-calendar', quarter: 'nb-chart', year: 'nb-target' };
+const GUIDE = 'https://github.com/UdayGPrakash/obsidian-quiet-panes/blob/main/docs/workflow.md';
 
 export class QuietPanesView extends ItemView {
   constructor(leaf, plugin) {
@@ -155,7 +156,8 @@ export class QuietPanesView extends ItemView {
     if (!file) return;
     const menu = new Menu();
     this.app.workspace.trigger('file-menu', menu, file, 'quiet-panes-navigator', this.leaf);
-    if (at instanceof MouseEvent) menu.showAtPosition({ x: at.clientX, y: at.clientY });
+    // Not instanceof: an event from a pop-out window belongs to that window's MouseEvent.
+    if (typeof at.clientX === 'number') menu.showAtPosition({ x: at.clientX, y: at.clientY });
     else {
       const r = at.getBoundingClientRect();
       menu.showAtPosition({ x: r.left, y: r.bottom + 4 });
@@ -308,6 +310,23 @@ export class QuietPanesView extends ItemView {
     }, icon(PERIOD_ICONS[period], { size: 15 }), h('span', { class: 'side-label' }, label));
   }
 
+  // Shown once, the first time Quiet Panes runs in a vault, until it is dismissed.
+  welcome() {
+    const close = () => {
+      this.plugin.settings.showWelcome = false;
+      this.plugin.saveSettings();
+    };
+    return h('div', { class: 'qp-welcome' },
+      h('h3', null, 'Welcome to Quiet Panes'),
+      h('ul', null,
+        h('li', null, h('strong', null, 'Stacks'), ' are your top-level folders; ', h('strong', null, 'notebooks'), ' are the folders inside them.'),
+        h('li', null, h('strong', null, 'Pin'), ' what needs your attention. It stays on top until you unpin it.'),
+        h('li', null, h('strong', null, 'Favourite'), ' what you keep coming back to.')),
+      h('div', { class: 'qp-welcome-actions' },
+        h('button', { type: 'button', class: 'button', dataset: { key: 'welcome-close' }, onClick: close }, 'Got it'),
+        h('a', { href: GUIDE, target: '_blank', rel: 'noopener' }, 'Guide')));
+  }
+
   vaultButton() {
     return h('button', {
       type: 'button', class: 'vault-switch', 'aria-haspopup': 'menu', dataset: { key: 'vault' },
@@ -329,6 +348,7 @@ export class QuietPanesView extends ItemView {
         const pinned = store.pinnedNotes();
         const favourites = store.favouriteNotes();
         const expanded = new Set(store.ui.expandedStacks);
+        if (opt.showWelcome) body.append(this.welcome());
         if (opt.showPeriods) body.append(...store.currentPeriods().map((p) => this.periodRow(p)));
         if (opt.showPinned) {
           const pin = this.foldingTitle('pinned', 'Pinned', pinned.length);

@@ -4,7 +4,8 @@
 //
 // Only Obsidian's public plugin API is used for anything the plugin depends on. The few
 // conveniences that reach past it are optional calls that are skipped when missing.
-import { Plugin, MarkdownView, Notice } from 'obsidian';
+import { Plugin, MarkdownView, Notice, setIcon, getIconIds } from 'obsidian';
+import { setIconRenderer } from './lib/dom.js';
 import { Store } from './store.js';
 import { Actions } from './actions.js';
 import { Chrome } from './chrome.js';
@@ -19,6 +20,13 @@ const SKIN_CLASSES = ['qp-skin', ...LIGHT_THEMES.map((t) => `qp-light-${t}`), ..
 export default class QuietPanesPlugin extends Plugin {
   async onload() {
     this.settings = normaliseSettings(await this.loadData());
+    // Icons come from Obsidian's own set; of the names an icon may go by, the first one
+    // this version of Obsidian knows is used.
+    const known = new Set(getIconIds());
+    setIconRenderer((el, names) => {
+      const name = names.find((n) => known.has(`lucide-${n}`) || known.has(n)) ?? names[0];
+      if (name) setIcon(el, name);
+    });
     this.store = new Store(this);
     this.actions = new Actions(this);
     this.chrome = new Chrome(this);
@@ -31,6 +39,8 @@ export default class QuietPanesPlugin extends Plugin {
     this.syncRibbon();
     this.addCommands();
     this.applySkin();
+    // A note moved to its own window is a new document, which needs the palette too.
+    this.registerEvent(this.app.workspace.on('window-open', (_, win) => this.applySkin(win.document)));
 
     this.app.workspace.onLayoutReady(() => {
       this.store.start();
@@ -47,7 +57,8 @@ export default class QuietPanesPlugin extends Plugin {
   onunload() {
     this.chrome.stop();
     this.store.stop();
-    document.body.classList.remove(...SKIN_CLASSES);
+    setIconRenderer(null);
+    for (const doc of this.documents()) doc.body.classList.remove(...SKIN_CLASSES);
   }
 
   // ---- settings -----------------------------------------------------------------------
@@ -85,10 +96,21 @@ export default class QuietPanesPlugin extends Plugin {
   }
   // The palette is a set of classes on <body>; the stylesheet does the rest, following
   // Obsidian's own light and dark mode.
-  applySkin() {
+  applySkin(only) {
     const { skin, lightTheme, darkTheme } = this.settings;
-    document.body.classList.remove(...SKIN_CLASSES);
-    if (skin) document.body.classList.add('qp-skin', `qp-light-${lightTheme}`, `qp-dark-${darkTheme}`);
+    for (const doc of only ? [only] : this.documents()) {
+      doc.body.classList.remove(...SKIN_CLASSES);
+      if (skin) doc.body.classList.add('qp-skin', `qp-light-${lightTheme}`, `qp-dark-${darkTheme}`);
+    }
+  }
+  // The main window's document and that of every pop-out window.
+  documents() {
+    const docs = new Set([document]);
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const doc = leaf.view?.containerEl?.ownerDocument;
+      if (doc?.body) docs.add(doc);
+    });
+    return docs;
   }
   openSettings() {
     const setting = this.app.setting;
@@ -114,6 +136,7 @@ export default class QuietPanesPlugin extends Plugin {
   // First time on this vault: show the navigator and give the sidebar room for two panes.
   async firstRun() {
     this.settings.firstRunDone = true;
+    this.settings.showWelcome = true;
     await this.saveData(this.settings);
     await this.activateView({ focus: false });
     try {
