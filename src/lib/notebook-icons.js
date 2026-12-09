@@ -1,4 +1,4 @@
-// Icons a notebook can wear in Workbook. The choice is stored in Workbook's own settings
+// Icons a notebook can wear in Quiet Panes. The choice is stored in Quiet Panes's own settings
 // (per vault, keyed by the notebook's path), never in the vault, so Obsidian is unaffected.
 // Paths are drawn on the same 16px stroked grid as the icons in client/dom.js.
 export const NOTEBOOK_ICONS = [

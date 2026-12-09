@@ -25,8 +25,8 @@ function paletteCss() {
   let css = '/* Generated from src/lib/themes.js */\n';
   for (const id of THEME_IDS) {
     const t = THEMES[id];
-    const vars = Object.entries(t).filter(([k]) => k !== 'label' && k !== 'scheme').map(([k, v]) => `  --wb-${k}: ${v};`).join('\n');
-    css += `body.wb-skin.theme-${t.scheme}.wb-${t.scheme}-${id} {\n${vars}\n}\n`;
+    const vars = Object.entries(t).filter(([k]) => k !== 'label' && k !== 'scheme').map(([k, v]) => `  --qp-${k}: ${v};`).join('\n');
+    css += `body.qp-skin.theme-${t.scheme}.qp-${t.scheme}-${id} {\n${vars}\n}\n`;
   }
   return css;
 }
@@ -47,15 +47,15 @@ export async function buildPlugin() {
     minify: false,
     legalComments: 'none',
     logLevel: 'warning',
-    banner: { js: `/* Workbook for Obsidian ${manifest.version}. Built from the sources in src/. */` },
+    banner: { js: `/* Quiet Panes for Obsidian ${manifest.version}. Built from the sources in src/. */` },
   });
 
-  // The pane styles are written flat and nested under .workbook here, so none of them
+  // The pane styles are written flat and nested under .quiet-panes here, so none of them
   // can reach Obsidian's own interface.
   let panes = '';
   for (const f of ['base.css', 'sidebar.css', 'list.css', 'note.css']) panes += `/* ${f} */\n${await fs.readFile(path.join(root, 'styles', f), 'utf8')}\n`;
   const own = await fs.readFile(path.join(root, 'styles/plugin.css'), 'utf8');
-  const nested = `${paletteCss()}\n.workbook {\n${panes}\n}\n${own}`;
+  const nested = `${paletteCss()}\n.quiet-panes {\n${panes}\n}\n${own}`;
   const { code } = await transform(nested, { loader: 'css', target: ['chrome108', 'safari15'], legalComments: 'none' });
   await fs.writeFile(path.join(out, 'styles.css'), code);
 

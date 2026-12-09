@@ -1,4 +1,4 @@
-// The Workbook navigator: a sidebar (pinned notes, favourites, stacks and notebooks) next
+// The Quiet Panes navigator: a sidebar (pinned notes, favourites, stacks and notebooks) next
 // to a note list with previews. It lives in Obsidian's left sidebar. Wide, it shows both
 // panes; narrow (or on a phone), one pane at a time.
 import { ItemView, Keymap, Platform } from 'obsidian';
@@ -6,8 +6,8 @@ import { h, icon, roving, resetRoving, keepFocus, listDate } from './lib/dom.js'
 import { iconButton } from './buttons.js';
 import { showMenu } from './dialogs.js';
 
-export const VIEW_TYPE = 'workbook-navigator';
-const NOTE_MIME = 'application/x-workbook-note';
+export const VIEW_TYPE = 'quiet-panes-navigator';
+const NOTE_MIME = 'application/x-quiet-panes-note';
 const SINGLE_BELOW = 440;
 // With density on Automatic, two panes narrower than this, or a short window, go compact.
 const COMPACT_BELOW = 560;
@@ -15,7 +15,7 @@ const COMPACT_HEIGHT = 520;
 const PAGE = 300;
 const PERIOD_ICONS = { day: 'nb-sun', week: 'nb-calendar', month: 'nb-calendar', quarter: 'nb-chart', year: 'nb-target' };
 
-export class WorkbookView extends ItemView {
+export class QuietPanesView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -31,7 +31,7 @@ export class WorkbookView extends ItemView {
     return VIEW_TYPE;
   }
   getDisplayText() {
-    return 'Workbook';
+    return 'Quiet Panes';
   }
   getIcon() {
     return 'book-open';
@@ -40,9 +40,9 @@ export class WorkbookView extends ItemView {
   async onOpen() {
     const root = this.contentEl;
     root.empty();
-    root.addClass('workbook', 'wb-nav');
+    root.addClass('quiet-panes', 'qp-nav');
     this.sideEl = h('nav', { class: 'sidebar' });
-    this.resizerEl = h('div', { class: 'wb-resizer', role: 'separator', 'aria-orientation': 'vertical', tabIndex: 0 });
+    this.resizerEl = h('div', { class: 'qp-resizer', role: 'separator', 'aria-orientation': 'vertical', tabIndex: 0 });
     this.listEl = h('section', { class: 'note-list' });
     root.append(this.sideEl, this.resizerEl, this.listEl);
     roving(this.sideEl, '[data-row]');
@@ -79,7 +79,7 @@ export class WorkbookView extends ItemView {
   }
   setSideWidth(px) {
     const w = Math.max(150, Math.min(360, Math.round(px) || 220));
-    this.contentEl.setCssProps({ '--wb-side-w': `${w}px` });
+    this.contentEl.setCssProps({ '--qp-side-w': `${w}px` });
     return w;
   }
   bindResizer() {
@@ -135,7 +135,7 @@ export class WorkbookView extends ItemView {
     ], (menu) => {
       // Let Obsidian and other plugins add their own file actions (bookmark, merge, …).
       const file = a.file(note.path);
-      if (file) this.app.workspace.trigger('file-menu', menu, file, 'workbook-navigator', this.leaf);
+      if (file) this.app.workspace.trigger('file-menu', menu, file, 'quiet-panes-navigator', this.leaf);
     });
   }
   folderMenu(at, path, isStack) {
@@ -328,8 +328,8 @@ export class WorkbookView extends ItemView {
         if (!store.tree.stacks.length) body.append(h('p', { class: 'side-empty' }, 'Top-level folders in your vault appear here as stacks.'));
       }
       const top = opt.showHeader || opt.showSettingsButton
-        ? h('div', { class: 'side-top' }, opt.showHeader ? this.vaultButton() : h('span', { class: 'wb-grow' }),
-          opt.showSettingsButton ? iconButton('settings', 'Workbook settings', { class: 'icon-button side-settings', dataset: { key: 'settings' }, onClick: () => this.plugin.openSettings() }) : null)
+        ? h('div', { class: 'side-top' }, opt.showHeader ? this.vaultButton() : h('span', { class: 'qp-grow' }),
+          opt.showSettingsButton ? iconButton('settings', 'Quiet Panes settings', { class: 'icon-button side-settings', dataset: { key: 'settings' }, onClick: () => this.plugin.openSettings() }) : null)
         : h('div', { class: 'side-top is-empty' });
       sideEl.replaceChildren(top, body);
       resetRoving(body);
@@ -406,7 +406,7 @@ export class WorkbookView extends ItemView {
       const shown = notes.slice(0, this.limit);
       const rows = shown.map((n) => this.noteRow(n));
       if (notes.length > shown.length) {
-        rows.push(h('button', { type: 'button', class: 'button wb-more', onClick: () => {
+        rows.push(h('button', { type: 'button', class: 'button qp-more', onClick: () => {
           this.limit += PAGE;
           this.renderList();
         } }, `Show ${Math.min(PAGE, notes.length - shown.length)} more of ${notes.length}`));
@@ -414,7 +414,7 @@ export class WorkbookView extends ItemView {
       const scroll = h('div', { class: 'list-scroll', dataset: { scroll: 'list' }, role: 'list' }, notes.length ? rows : this.emptyState());
       listEl.replaceChildren(
         h('header', { class: 'list-head' },
-          this.single ? iconButton('back', 'Back to notebooks', { class: 'icon-button wb-back', dataset: { key: 'back' }, onClick: () => store.showPane('side') }) : null,
+          this.single ? iconButton('back', 'Back to notebooks', { class: 'icon-button qp-back', dataset: { key: 'back' }, onClick: () => store.showPane('side') }) : null,
           h('div', { class: 'list-head-text' },
             icon(store.containerIcon(c), { size: 16 }),
             h('h2', null, store.containerLabel(c))),

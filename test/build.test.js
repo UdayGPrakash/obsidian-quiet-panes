@@ -37,15 +37,15 @@ test('the bundle follows Obsidian’s plugin rules', async () => {
   }
 });
 
-test('the stylesheet only styles Workbook’s own parts', async () => {
+test('the stylesheet only styles Quiet Panes’s own parts', async () => {
   const css = await fs.readFile(path.join(root, 'dist/styles.css'), 'utf8');
   assert.ok(!/@import|url\(\s*["']?https?:/.test(css));
-  // Only [hidden] and the reduced-motion rule may insist, both inside .workbook.
+  // Only [hidden] and the reduced-motion rule may insist, both inside .quiet-panes.
   assert.equal(css.split('!important').length - 1, 4);
   assert.ok(!css.includes('.cm-'));
   const stray = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((r) => r.split('{')[0].trim())
     .filter((sel) => sel && !sel.startsWith('@') && !/^(from|to|\d+%)/.test(sel))
     .flatMap((sel) => sel.split(/,(?![^(]*\))/)).map((s) => s.trim())
-    .filter((s) => s && !/\.workbook|\.wb-|body\.wb-skin/.test(s));
+    .filter((s) => s && !/\.quiet-panes|\.qp-|body\.qp-skin/.test(s));
   assert.deepEqual(stray, []);
 });

@@ -2,7 +2,7 @@
 // profile and a generated vault in a temp folder, so the Obsidian you use and your vaults
 // are never involved. Skipped when Obsidian is not installed.
 //
-//   WORKBOOK_SHOTS=1 npm test      also writes screenshots to docs/screenshots/
+//   QUIET_PANES_SHOTS=1 npm test      also writes screenshots to docs/screenshots/
 //   OBSIDIAN_ASAR=/path/to/obsidian-1.15.1.asar npm test      runs a newer Obsidian
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -54,8 +54,8 @@ async function hashes(dir, rel = '') {
   return out;
 }
 
-test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', timeout: 180_000 }, async (t) => {
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'workbook-obsidian-'));
+test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed', timeout: 180_000 }, async (t) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'obsidian-quiet-panes-'));
   const vault = path.join(tmp, 'Fixture');
   const profile = path.join(tmp, 'profile');
   const { manifest } = await buildPlugin();
@@ -84,7 +84,7 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
   const page = await waitFor(() => browser.contexts()[0]?.pages().find((p) => p.url().startsWith('app://')));
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && /workbook/i.test(m.text()) && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && /quiet.panes/i.test(m.text()) && errors.push(m.text()));
   await waitFor(() => page.evaluate(() => !!window.app?.workspace?.layoutReady));
   // A new vault starts in restricted mode behind a trust prompt; accept it the way the
   // "Trust author and enable plugins" button does.
@@ -95,7 +95,7 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
     await app.plugins.enablePlugin(id);
   }, manifest.id);
   await page.evaluate(() => window.resizeTo(1440, 900));
-  await page.waitForSelector('.wb-nav .note-row');
+  await page.waitForSelector('.qp-nav .note-row');
   const version = await page.evaluate(() => {
     try {
       return window.require('electron').ipcRenderer.sendSync('version');
@@ -105,7 +105,7 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
   });
   t.diagnostic(`Obsidian ${version}`);
 
-  const plugin = (fn, arg) => page.evaluate(`(${fn})(app.plugins.plugins.workbook, ${JSON.stringify(arg ?? null)})`);
+  const plugin = (fn, arg) => page.evaluate(`(${fn})(app.plugins.plugins['quiet-panes'], ${JSON.stringify(arg ?? null)})`);
   const set = async (patch) => {
     await plugin(async (p, patch) => {
       Object.assign(p.settings, patch);
@@ -115,33 +115,33 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
   };
   const read = (rel) => fs.readFile(path.join(vault, rel), 'utf8');
   const shot = async (name) => {
-    if (!process.env.WORKBOOK_SHOTS) return;
+    if (!process.env.QUIET_PANES_SHOTS) return;
     await fs.mkdir(path.join(root, 'docs/screenshots'), { recursive: true });
     await page.screenshot({ path: path.join(root, 'docs/screenshots', `${name}.png`) });
   };
   const openFromList = async (title) => {
-    await page.click(`.wb-nav .note-row:has(.note-row-title:text-is("${title}"))`);
+    await page.click(`.qp-nav .note-row:has(.note-row-title:text-is("${title}"))`);
     await waitFor(() => page.evaluate((t) => app.workspace.getActiveFile()?.basename === t, title));
     await sleep(250);
   };
 
   await t.test('the navigator shows the vault as stacks and notebooks, with counts and previews', async () => {
-    assert.equal(await page.locator('.wb-nav').count(), 1);
+    assert.equal(await page.locator('.qp-nav').count(), 1);
     assert.equal(await page.locator('.side-container[data-container=""] .side-count').textContent(), '3');
     assert.deepEqual(await page.locator('.side-container.level-0 .side-label').allTextContents(), ['Inbox', 'Areas', 'Projects', 'Reference']);
     assert.deepEqual(await page.locator('.side-note.is-pinned .side-label').allTextContents(), ['Backlog to check later', 'Currently working on']);
     assert.deepEqual(await page.locator('.side-period .side-label').allTextContents(), ['Today', 'This Week', 'This Quarter']);
     await waitFor(() => page.locator('.note-row-preview:has-text("Quick thoughts")').count());
-    assert.equal(await page.locator('.wb-nav .note-row').count(), 3);
-    assert.ok(await page.evaluate(() => document.body.classList.contains('wb-skin')));
+    assert.equal(await page.locator('.qp-nav .note-row').count(), 3);
+    assert.ok(await page.evaluate(() => document.body.classList.contains('qp-skin')));
   });
 
   await t.test('opening a note shows the chip, the formatting bar and the pin state', async () => {
     await openFromList('Currently working on');
-    assert.deepEqual(await page.locator('.workspace-leaf.mod-active .wb-where .note-chip').allTextContents(), ['Inbox']);
+    assert.deepEqual(await page.locator('.workspace-leaf.mod-active .qp-where .note-chip').allTextContents(), ['Inbox']);
     assert.equal(await page.locator('.workspace-leaf.mod-active .format-bar button').count(), 9);
-    assert.equal(await page.locator('.workspace-leaf.mod-active .view-action.wb-action.wb-on').getAttribute('aria-label'), 'Unpin');
-    assert.equal(await page.locator('.wb-nav .note-row.is-open .note-row-title').textContent(), 'Currently working on');
+    assert.equal(await page.locator('.workspace-leaf.mod-active .view-action.qp-action.qp-on').getAttribute('aria-label'), 'Unpin');
+    assert.equal(await page.locator('.qp-nav .note-row.is-open .note-row-title').textContent(), 'Currently working on');
     await shot('paper');
   });
 
@@ -173,10 +173,10 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
     assert.ok(!original.startsWith('---') && !original.endsWith('\n'));
     await page.click('.side-container[data-container=""]');
     await openFromList('Scratch');
-    await page.click('.workspace-leaf.mod-active .view-action.wb-action[aria-label="Pin"]');
+    await page.click('.workspace-leaf.mod-active .view-action.qp-action[aria-label="Pin"]');
     await waitFor(async () => (await read('Scratch.md')) === `---\npinned: true\n---\n${original}`);
     await waitFor(() => page.locator('.side-note.is-pinned .side-label:text-is("Scratch")').count());
-    await page.click('.workspace-leaf.mod-active .view-action.wb-action[aria-label="Unpin"]');
+    await page.click('.workspace-leaf.mod-active .view-action.qp-action[aria-label="Unpin"]');
     await waitFor(async () => (await read('Scratch.md')) === original);
 
     // A note that already has frontmatter keeps every other byte of it.
@@ -225,37 +225,37 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
   await t.test('selecting a notebook lists its notes, and a stack lists its notebooks’ notes too', async () => {
     await page.click('.side-container[data-container="Areas"]');
     await waitFor(async () => (await page.locator('.list-head h2').textContent()) === 'Areas');
-    assert.equal(await page.locator('.wb-nav .note-row').count(), 5);
+    assert.equal(await page.locator('.qp-nav .note-row').count(), 5);
     assert.ok(await page.locator('.side-container[data-container="Areas/Meetings"]').count());
     await page.click('.side-container[data-container="Areas/Meetings"]');
-    await waitFor(async () => (await page.locator('.wb-nav .note-row').count()) === 4);
+    await waitFor(async () => (await page.locator('.qp-nav .note-row').count()) === 4);
     await shot('notebook');
   });
 
   await t.test('search finds notes by title and by text', async () => {
-    await page.click('.wb-nav [data-key="list-search"]');
+    await page.click('.qp-nav [data-key="list-search"]');
     await page.waitForSelector('.prompt-input');
     await page.keyboard.type('release');
-    await waitFor(() => page.locator('.wb-result-title:has-text("Release checklist")').count());
+    await waitFor(() => page.locator('.qp-result-title:has-text("Release checklist")').count());
     await page.fill('.prompt-input', 'incident review');
-    await waitFor(() => page.locator('.wb-result:has-text("Backlog to check later")').count());
+    await waitFor(() => page.locator('.qp-result:has-text("Backlog to check later")').count());
     await page.keyboard.press('Escape');
   });
 
   await t.test('every control can be switched off, and compact density applies', async () => {
-    await openFromList(await page.locator('.wb-nav .note-row-title').first().textContent());
+    await openFromList(await page.locator('.qp-nav .note-row-title').first().textContent());
     await set({ showPinned: false, showFavourites: false, showPeriods: false, showCounts: false, showNewStack: false, showHeader: false, showSettingsButton: false });
-    assert.equal(await page.locator('.wb-nav .side-fold, .wb-nav .side-period, .wb-nav .vault-switch, .wb-nav [data-key="settings"], .wb-nav [data-key="new-stack"]').count(), 0);
-    assert.equal((await page.locator('.wb-nav .side-count').allTextContents()).join(''), '');
+    assert.equal(await page.locator('.qp-nav .side-fold, .qp-nav .side-period, .qp-nav .vault-switch, .qp-nav [data-key="settings"], .qp-nav [data-key="new-stack"]').count(), 0);
+    assert.equal((await page.locator('.qp-nav .side-count').allTextContents()).join(''), '');
     await set({ showNewNote: false, showSearch: false, showPreviews: false, showDates: false, showFlags: false, showLocation: false });
-    assert.equal(await page.locator('.wb-nav [data-key="new-note"], .wb-nav [data-key="list-search"], .wb-nav .note-row-preview, .wb-nav .note-row time, .wb-nav .note-row-flag, .wb-nav .note-row-from').count(), 0);
+    assert.equal(await page.locator('.qp-nav [data-key="new-note"], .qp-nav [data-key="list-search"], .qp-nav .note-row-preview, .qp-nav .note-row time, .qp-nav .note-row-flag, .qp-nav .note-row-from').count(), 0);
     await set({ pinButton: false, favouriteButton: false, chips: false, formatButtons: { heading: true, task: true, list: true, bold: false, italic: false, highlight: false, link: true, table: false, image: false } });
-    await waitFor(async () => (await page.locator('.view-action.wb-action, .wb-where').count()) === 0);
+    await waitFor(async () => (await page.locator('.view-action.qp-action, .qp-where').count()) === 0);
     await waitFor(async () => (await page.locator('.workspace-leaf.mod-active .format-bar button').count()) === 4);
     await set({ formatBar: false, ribbonIcon: false, skin: false });
     await waitFor(async () => (await page.locator('.format-bar').count()) === 0);
-    assert.equal(await page.locator('.side-dock-ribbon-action[aria-label="Open Workbook"]').count(), 0);
-    assert.ok(!(await page.evaluate(() => document.body.classList.contains('wb-skin'))));
+    assert.equal(await page.locator('.side-dock-ribbon-action[aria-label="Open Quiet Panes"]').count(), 0);
+    assert.ok(!(await page.evaluate(() => document.body.classList.contains('qp-skin'))));
     await shot('obsidian-theme');
     // Back to the defaults, then compact.
     await plugin(async (p) => {
@@ -264,11 +264,11 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
       await p.saveData(keep);
       await p.onExternalSettingsChange();
     });
-    await waitFor(() => page.locator('.wb-nav .side-fold').count());
-    assert.ok(!(await page.locator('.wb-nav').evaluate((el) => el.classList.contains('is-compact'))));
+    await waitFor(() => page.locator('.qp-nav .side-fold').count());
+    assert.ok(!(await page.locator('.qp-nav').evaluate((el) => el.classList.contains('is-compact'))));
     await set({ density: 'compact' });
-    await waitFor(() => page.locator('.wb-nav.is-compact').count());
-    assert.ok((await page.locator('.wb-nav .side-row').first().evaluate((el) => el.offsetHeight)) <= 26);
+    await waitFor(() => page.locator('.qp-nav.is-compact').count());
+    assert.ok((await page.locator('.qp-nav .side-row').first().evaluate((el) => el.offsetHeight)) <= 26);
     await shot('compact');
     await set({ density: 'auto' });
   });
@@ -276,21 +276,21 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
   await t.test('a narrow sidebar goes compact, then to one pane at a time', async () => {
     const width = (px) => page.evaluate((px) => app.workspace.leftSplit.setSize(px), px);
     await width(500);
-    await waitFor(() => page.locator('.wb-nav.is-compact:not(.is-single)').count());
+    await waitFor(() => page.locator('.qp-nav.is-compact:not(.is-single)').count());
     await width(320);
-    await waitFor(() => page.locator('.wb-nav.is-single').count());
-    await page.click('.wb-nav [data-key="back"]').catch(() => {});
-    await waitFor(() => page.locator('.wb-nav.show-side').count());
-    assert.ok(await page.locator('.wb-nav .sidebar').isVisible());
-    assert.ok(!(await page.locator('.wb-nav .note-list').isVisible()));
+    await waitFor(() => page.locator('.qp-nav.is-single').count());
+    await page.click('.qp-nav [data-key="back"]').catch(() => {});
+    await waitFor(() => page.locator('.qp-nav.show-side').count());
+    assert.ok(await page.locator('.qp-nav .sidebar').isVisible());
+    assert.ok(!(await page.locator('.qp-nav .note-list').isVisible()));
     await page.click('.side-container[data-container=""]');
-    await waitFor(() => page.locator('.wb-nav.show-list').count());
-    assert.ok(await page.locator('.wb-nav .note-list').isVisible());
+    await waitFor(() => page.locator('.qp-nav.show-list').count());
+    assert.ok(await page.locator('.qp-nav .note-list').isVisible());
     // The one visible pane fills the navigator.
-    assert.ok(await page.evaluate(() => document.querySelector('.wb-nav .note-list').offsetWidth >= document.querySelector('.wb-nav').clientWidth - 2));
+    assert.ok(await page.evaluate(() => document.querySelector('.qp-nav .note-list').offsetWidth >= document.querySelector('.qp-nav').clientWidth - 2));
     await shot('single-pane');
     await width(560);
-    await waitFor(() => page.locator('.wb-nav:not(.is-single):not(.is-compact)').count());
+    await waitFor(() => page.locator('.qp-nav:not(.is-single):not(.is-compact)').count());
   });
 
   await t.test('renaming a notebook in Obsidian keeps its icon and the pinned order', async () => {
@@ -308,7 +308,7 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
       document.body.classList.remove('theme-light');
       document.body.classList.add('theme-dark');
     });
-    const bg = await page.locator('.wb-nav .sidebar').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const bg = await page.locator('.qp-nav .sidebar').evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.equal(bg, 'rgb(42, 41, 39)');
     await shot('graphite');
     await page.evaluate(() => {
@@ -320,12 +320,12 @@ test('Workbook in Obsidian', { skip: !installed && 'Obsidian is not installed', 
   await t.test('disabling the plugin leaves nothing behind', async () => {
     await page.evaluate((id) => app.plugins.disablePlugin(id), manifest.id);
     await sleep(300);
-    assert.equal(await page.locator('.wb-where, .wb-format, .view-action.wb-action, .wb-nav').count(), 0);
-    assert.equal(await page.evaluate(() => [...document.body.classList].filter((c) => c.startsWith('wb-')).length), 0);
+    assert.equal(await page.locator('.qp-where, .qp-format, .view-action.qp-action, .qp-nav').count(), 0);
+    assert.equal(await page.evaluate(() => [...document.body.classList].filter((c) => c.startsWith('qp-')).length), 0);
     await page.evaluate((id) => app.plugins.enablePlugin(id), manifest.id);
-    await page.waitForSelector('.wb-nav .note-row');
+    await page.waitForSelector('.qp-nav .note-row');
     await sleep(2000);
-    assert.equal(await page.locator('.wb-nav').count(), 1);
+    assert.equal(await page.locator('.qp-nav').count(), 1);
   });
 
   assert.deepEqual(errors, []);

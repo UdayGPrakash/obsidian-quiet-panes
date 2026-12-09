@@ -8,7 +8,7 @@ export const FORMAT_BUTTONS = [
 ];
 export const DENSITIES = { auto: 'Automatic', comfortable: 'Comfortable', compact: 'Compact' };
 
-// Every control Workbook adds to Obsidian has a switch here, so any of them can be hidden.
+// Every control Quiet Panes adds to Obsidian has a switch here, so any of them can be hidden.
 export const DEFAULT_SETTINGS = {
   // Appearance
   skin: true,

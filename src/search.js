@@ -85,14 +85,14 @@ export class SearchModal extends SuggestModal {
   }
 
   renderSuggestion(item, el) {
-    el.addClass('wb-result');
+    el.addClass('qp-result');
     if (item.kind === 'create') {
-      el.append(h('div', { class: 'wb-result-title' }, `Create “${item.title}”`), h('div', { class: 'wb-result-sub' }, `New note in ${this.store.containerLabel(this.store.ui.container)}`));
+      el.append(h('div', { class: 'qp-result-title' }, `Create “${item.title}”`), h('div', { class: 'qp-result-sub' }, `New note in ${this.store.containerLabel(this.store.ui.container)}`));
       return;
     }
     el.append(
-      h('div', { class: 'wb-result-title' }, item.kind === 'title' ? highlighted(item.note.title, item.indices, 'suggestion-highlight') : item.note.title),
-      h('div', { class: 'wb-result-sub' }, item.kind === 'text' ? snippetAround(item.text, item.terms) : this.where(item.note)));
+      h('div', { class: 'qp-result-title' }, item.kind === 'title' ? highlighted(item.note.title, item.indices, 'suggestion-highlight') : item.note.title),
+      h('div', { class: 'qp-result-sub' }, item.kind === 'text' ? snippetAround(item.text, item.terms) : this.where(item.note)));
   }
 
   onChooseSuggestion(item, evt) {

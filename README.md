@@ -1,10 +1,10 @@
-# Workbook for Obsidian
+# Quiet Panes for Obsidian
 
 A calm three-pane layout for Obsidian: a sidebar of pinned notes, favourites and notebooks,
 a note list with previews, and your note, with notebook chips under the title and a small
 formatting bar.
 
-![Workbook in Obsidian](docs/screenshots/paper.png)
+![Quiet Panes in Obsidian](docs/screenshots/paper.png)
 
 ## What it adds
 
@@ -16,31 +16,31 @@ formatting bar.
   and next arrows on daily notes, and a floating formatting bar.
 - **Typing `[]`** at the start of a line starts a checklist item.
 - **Search** across titles and text, from the list or the command palette.
-- **Workbook colours**: two light and two dark palettes, or keep your own Obsidian theme.
+- **Quiet Panes colours**: two light and two dark palettes, or keep your own Obsidian theme.
 
 Pinned and favourite are stored in the note itself as `pinned: true` and `favorite: true`
 properties, so they travel with the vault.
 
 ## Settings
 
-Every control can be switched off on its own in **Settings → Workbook**: each sidebar
+Every control can be switched off on its own in **Settings → Quiet Panes**: each sidebar
 section, each part of a list row, each button on a note, and each button of the formatting
 bar. **Density** can be Comfortable, Compact, or Automatic, which goes compact when the
 navigator is narrow or the window is short. Below 440px the navigator shows one pane at a
 time.
 
 No hotkeys are set by default. Assign your own under **Settings → Hotkeys** (search
-"Workbook").
+"Quiet Panes").
 
 ## Install
 
 Until the plugin is in Obsidian's community list:
 
 - **By hand**: download `main.js`, `manifest.json` and `styles.css` from the latest release
-  into `<vault>/.obsidian/plugins/workbook/`, then enable Workbook under
+  into `<vault>/.obsidian/plugins/quiet-panes/`, then enable Quiet Panes under
   **Settings → Community plugins**.
 - **With BRAT** (keeps it updated): add this repository in the BRAT plugin. The repository
-  is `UdayGPrakash/workbook-obsidian`.
+  is `UdayGPrakash/obsidian-quiet-panes`.
 
 ## Updating and releases
 
@@ -71,12 +71,17 @@ the sidebar, widening the sidebar on first run, and reading the attachments fold
     npm test        # unit tests, then drives a real Obsidian (skipped if not installed)
 
 The end-to-end test starts its own Obsidian with a throwaway profile and a generated vault
-in a temp folder. It never touches your Obsidian or your vaults. `WORKBOOK_SHOTS=1 npm test`
+in a temp folder. It never touches your Obsidian or your vaults. `QUIET_PANES_SHOTS=1 npm test`
 refreshes the screenshots; `OBSIDIAN_ASAR=/path/to/obsidian-x.y.z.asar npm test` runs
 against a newer Obsidian. Tested on 1.8.9 and 1.15.1.
 
 Rules: build DOM with `h()`, never `innerHTML`; no inline styles; no network access; every
 write to a note follows a deliberate user action.
+
+## Security
+
+No network access, no telemetry, and notes are only written after you act. See
+[SECURITY.md](SECURITY.md) for details, how to report a problem, and how to verify a release.
 
 ## Licence
 

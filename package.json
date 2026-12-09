@@ -1,7 +1,7 @@
 {
-  "name": "workbook-obsidian",
+  "name": "obsidian-quiet-panes",
   "version": "0.1.0",
-  "description": "Workbook for Obsidian: a calm three-pane notes layout as an Obsidian plugin.",
+  "description": "Quiet Panes for Obsidian: a calm three-pane notes layout as an Obsidian plugin.",
   "type": "module",
   "engines": {
     "node": ">=22"

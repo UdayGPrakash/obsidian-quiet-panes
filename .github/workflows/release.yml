@@ -5,21 +5,39 @@ on:
   push:
     tags: ['[0-9]+.[0-9]+.[0-9]+']
 permissions:
-  contents: write
+  contents: read
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the build provenance
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:unit
       - name: Check the tag matches manifest.json
-        run: test "$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$(node -p "require('./manifest.json').version")" = "$TAG"
+      # Anyone can check that a downloaded main.js was built here from this commit:
+      #   gh attestation verify main.js --repo UdayGPrakash/obsidian-quiet-panes
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            dist/main.js
+            dist/manifest.json
+            dist/styles.css
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/main.js dist/manifest.json dist/styles.css --title "$GITHUB_REF_NAME" --generate-notes
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/main.js dist/manifest.json dist/styles.css --title "$TAG" --generate-notes

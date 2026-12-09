@@ -4,7 +4,7 @@ import { FORMAT_BUTTONS, DENSITIES } from './lib/options.js';
 
 export * from './lib/options.js';
 
-export class WorkbookSettingTab extends PluginSettingTab {
+export class QuietPanesSettingTab extends PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -34,7 +34,7 @@ export class WorkbookSettingTab extends PluginSettingTab {
       });
 
     heading('Appearance');
-    toggle('Use Workbook colours', 'Colour the whole window with a Workbook palette: a softly tinted sidebar, with the note list and the note on one surface. Turn this off to keep your Obsidian theme; the Workbook panes then take their colours from it.', 'skin', true);
+    toggle('Use Quiet Panes colours', 'Colour the whole window with a Quiet Panes palette: a softly tinted sidebar, with the note list and the note on one surface. Turn this off to keep your Obsidian theme; the Quiet Panes panes then take their colours from it.', 'skin', true);
     if (s.skin) {
       choice('Light palette', 'Used while Obsidian is in light mode.', 'lightTheme', LIGHT_THEMES.map((id) => [id, THEMES[id].label]));
       choice('Dark palette', 'Used while Obsidian is in dark mode.', 'darkTheme', DARK_THEMES.map((id) => [id, THEMES[id].label]));
@@ -67,7 +67,7 @@ export class WorkbookSettingTab extends PluginSettingTab {
     toggle('Formatting bar', 'A floating bar at the bottom of a note. Desktop and tablet only.', 'formatBar', true);
     if (s.formatBar) {
       for (const [id, label] of FORMAT_BUTTONS) {
-        new Setting(containerEl).setName(label).setClass('wb-setting-sub')
+        new Setting(containerEl).setName(label).setClass('qp-setting-sub')
           .addToggle((t) => t.setValue(s.formatButtons[id]).onChange(async (v) => {
             s.formatButtons = { ...s.formatButtons, [id]: v };
             await plugin.saveSettings();
@@ -76,9 +76,9 @@ export class WorkbookSettingTab extends PluginSettingTab {
     }
 
     heading('Behaviour');
-    toggle('Ribbon button', 'The Workbook button in Obsidian’s left ribbon.', 'ribbonIcon');
+    toggle('Ribbon button', 'The Quiet Panes button in Obsidian’s left ribbon.', 'ribbonIcon');
     toggle('Follow the open note', 'When you open a note from somewhere else, show its notebook in the navigator.', 'followOpen');
-    toggle('Open at startup', 'Bring the Workbook navigator to the front when Obsidian starts.', 'openOnStart');
+    toggle('Open at startup', 'Bring the Quiet Panes navigator to the front when Obsidian starts.', 'openOnStart');
     new Setting(containerEl).setName('Hidden folders')
       .setDesc('One folder per line. Notes inside them stay out of the navigator and search. Folders starting with a dot and the attachments folder are always hidden.')
       .addTextArea((t) => {

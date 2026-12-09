@@ -53,7 +53,7 @@ export function setFlag(text, key, on) {
   if (!m) return text;
   const from = fm.innerStart + m.index;
   const next = text.slice(0, from) + text.slice(from + m[0].length);
-  // If that leaves the block Workbook itself created (`---`, `---`), remove the block so
+  // If that leaves the block Quiet Panes itself created (`---`, `---`), remove the block so
   // pinning and unpinning a note returns the file to its original bytes.
   const empty = `---${fm.eol}---${fm.eol}`;
   if (next.startsWith(empty, fm.start) && inner === m[0]) {

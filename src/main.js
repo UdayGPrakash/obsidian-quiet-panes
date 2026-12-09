@@ -1,6 +1,6 @@
-// Workbook for Obsidian: the three-pane Workbook layout inside Obsidian. A navigator in
+// Quiet Panes for Obsidian: the three-pane Quiet Panes layout inside Obsidian. A navigator in
 // the left sidebar (pinned notes, favourites, stacks and notebooks beside a note list with
-// previews), Workbook's palettes, and its additions to the note view.
+// previews), its palettes, and its additions to the note view.
 //
 // Only Obsidian's public plugin API is used for anything the plugin depends on. The few
 // conveniences that reach past it are optional calls that are skipped when missing.
@@ -8,15 +8,15 @@ import { Plugin, MarkdownView, Notice } from 'obsidian';
 import { Store } from './store.js';
 import { Actions } from './actions.js';
 import { Chrome } from './chrome.js';
-import { WorkbookView, VIEW_TYPE } from './view.js';
+import { QuietPanesView, VIEW_TYPE } from './view.js';
 import { SearchModal } from './search.js';
-import { WorkbookSettingTab, normaliseSettings } from './settings.js';
+import { QuietPanesSettingTab, normaliseSettings } from './settings.js';
 import { taskShortcut } from './commands.js';
 import { LIGHT_THEMES, DARK_THEMES } from './lib/themes.js';
 
-const SKIN_CLASSES = ['wb-skin', ...LIGHT_THEMES.map((t) => `wb-light-${t}`), ...DARK_THEMES.map((t) => `wb-dark-${t}`)];
+const SKIN_CLASSES = ['qp-skin', ...LIGHT_THEMES.map((t) => `qp-light-${t}`), ...DARK_THEMES.map((t) => `qp-dark-${t}`)];
 
-export default class WorkbookPlugin extends Plugin {
+export default class QuietPanesPlugin extends Plugin {
   async onload() {
     this.settings = normaliseSettings(await this.loadData());
     this.store = new Store(this);
@@ -25,9 +25,9 @@ export default class WorkbookPlugin extends Plugin {
     this.editorExtensions = [];
     this.syncEditorExtensions();
 
-    this.registerView(VIEW_TYPE, (leaf) => new WorkbookView(leaf, this));
+    this.registerView(VIEW_TYPE, (leaf) => new QuietPanesView(leaf, this));
     this.registerEditorExtension(this.editorExtensions);
-    this.addSettingTab(new WorkbookSettingTab(this.app, this));
+    this.addSettingTab(new QuietPanesSettingTab(this.app, this));
     this.syncRibbon();
     this.addCommands();
     this.applySkin();
@@ -73,7 +73,7 @@ export default class WorkbookPlugin extends Plugin {
     this.chrome.schedule();
   }
   syncRibbon() {
-    if (this.settings.ribbonIcon && !this.ribbonEl) this.ribbonEl = this.addRibbonIcon('book-open', 'Open Workbook', () => this.activateView());
+    if (this.settings.ribbonIcon && !this.ribbonEl) this.ribbonEl = this.addRibbonIcon('book-open', 'Open Quiet Panes', () => this.activateView());
     else if (!this.settings.ribbonIcon && this.ribbonEl) {
       this.ribbonEl.remove();
       this.ribbonEl = null;
@@ -88,7 +88,7 @@ export default class WorkbookPlugin extends Plugin {
   applySkin() {
     const { skin, lightTheme, darkTheme } = this.settings;
     document.body.classList.remove(...SKIN_CLASSES);
-    if (skin) document.body.classList.add('wb-skin', `wb-light-${lightTheme}`, `wb-dark-${darkTheme}`);
+    if (skin) document.body.classList.add('qp-skin', `qp-light-${lightTheme}`, `qp-dark-${darkTheme}`);
   }
   openSettings() {
     const setting = this.app.setting;
@@ -96,7 +96,7 @@ export default class WorkbookPlugin extends Plugin {
       setting.open();
       setting.openTabById(this.manifest.id);
     } else {
-      new Notice('Open Settings, then Community plugins → Workbook.');
+      new Notice('Open Settings, then Community plugins → Quiet Panes.');
     }
   }
 

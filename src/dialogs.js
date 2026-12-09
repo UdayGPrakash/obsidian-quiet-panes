@@ -41,8 +41,8 @@ class PromptModal extends Modal {
   onOpen() {
     const { title, label, value = '', confirm = 'OK', validate, hint } = this.opts;
     this.setTitle(title);
-    const error = h('p', { class: 'wb-dialog-error', role: 'alert' });
-    const input = h('input', { type: 'text', class: 'wb-dialog-input', value, 'aria-label': label, spellcheck: false });
+    const error = h('p', { class: 'qp-dialog-error', role: 'alert' });
+    const input = h('input', { type: 'text', class: 'qp-dialog-input', value, 'aria-label': label, spellcheck: false });
     const submit = () => {
       const v = input.value.trim();
       const problem = validate ? validate(v) : v ? null : 'A name is required.';
@@ -60,7 +60,7 @@ class PromptModal extends Modal {
       }
     });
     input.addEventListener('input', () => (error.textContent = ''));
-    this.contentEl.append(h('div', { class: 'wb-dialog' }, input, hint ? h('p', { class: 'wb-dialog-hint' }, hint) : null, error));
+    this.contentEl.append(h('div', { class: 'qp-dialog' }, input, hint ? h('p', { class: 'qp-dialog-hint' }, hint) : null, error));
     new Setting(this.contentEl)
       .addButton((b) => b.setButtonText('Cancel').onClick(() => this.close()))
       .addButton((b) => b.setButtonText(confirm).setCta().onClick(submit));
@@ -114,10 +114,10 @@ class IconModal extends Modal {
   }
   onOpen() {
     this.setTitle(this.opts.title);
-    const grid = h('div', { class: 'workbook wb-icon-grid', role: 'listbox', 'aria-label': 'Icons' });
+    const grid = h('div', { class: 'quiet-panes qp-icon-grid', role: 'listbox', 'aria-label': 'Icons' });
     for (const o of this.opts.options) {
       grid.append(h('button', {
-        type: 'button', class: `wb-icon-choice${o.current ? ' is-current' : ''}`, role: 'option', 'aria-selected': String(!!o.current), 'aria-label': o.label, title: o.label,
+        type: 'button', class: `qp-icon-choice${o.current ? ' is-current' : ''}`, role: 'option', 'aria-selected': String(!!o.current), 'aria-label': o.label, title: o.label,
         onClick: () => {
           this.result = o.value;
           this.close();

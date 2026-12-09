@@ -7,7 +7,7 @@ import { stripMarkdown } from './lib/preview.js';
 import { PERIODS, periodicConfig, dailyPath, dateOfDaily, startOfPeriod } from './lib/daily.js';
 import { basename, dirname } from './lib/links.js';
 
-const UI_KEY = 'workbook-ui';
+const UI_KEY = 'quiet-panes-ui';
 const DEFAULT_UI = { container: '', expandedStacks: [], collapsedSections: [], sideWidth: 220, pane: 'side' };
 const PREVIEW_LENGTH = 220;
 const isTrue = (v) => v === true || v === 'true' || v === 'True' || v === 'TRUE';
@@ -173,7 +173,7 @@ export class Store {
   notebookAt(c) {
     return this.tree.stacks.flatMap((s) => s.notebooks).find((n) => n.path === c);
   }
-  // Icon name in the Workbook icon set for the Inbox, a stack, or a notebook.
+  // Icon name in the Quiet Panes icon set for the Inbox, a stack, or a notebook.
   containerIcon(c) {
     if (c === '') return 'inbox';
     if (!c.includes('/')) return 'stack';

@@ -1,4 +1,4 @@
-// What Workbook adds around Obsidian's note view: pin and favourite buttons in the header,
+// What Quiet Panes adds around Obsidian's note view: pin and favourite buttons in the header,
 // the notebook chips under the title, and the floating formatting bar.
 //
 // The header buttons use the public ItemView.addAction. Obsidian has no API for the area
@@ -58,7 +58,7 @@ export class Chrome {
       try {
         this.decorate(view);
       } catch (e) {
-        console.error('Workbook: could not decorate a note view', e);
+        console.error('Quiet Panes: could not decorate a note view', e);
       }
     }
     for (const [view, rec] of this.records) {
@@ -89,8 +89,8 @@ export class Chrome {
       }
       if (!rec[slot]?.isConnected) rec[slot] = view.addAction(iconName, offLabel, () => view.file && actions.toggleFlag(view.file.path, key));
       const el = rec[slot];
-      el.classList.add('wb-action');
-      el.classList.toggle('wb-on', !!on);
+      el.classList.add('qp-action');
+      el.classList.toggle('qp-on', !!on);
       el.setAttribute('aria-pressed', String(!!on));
       el.setAttribute('aria-label', on ? onLabel : offLabel);
     };
@@ -113,8 +113,8 @@ export class Chrome {
     }
     for (const title of view.containerEl.querySelectorAll('.inline-title')) {
       let host = title.nextElementSibling;
-      if (!host?.classList.contains('wb-where')) {
-        host = h('div', { class: 'workbook wb-where', contentEditable: 'false' });
+      if (!host?.classList.contains('qp-where')) {
+        host = h('div', { class: 'quiet-panes qp-where', contentEditable: 'false' });
         title.after(host);
         rec.wheres.push(host);
       }
@@ -208,7 +208,7 @@ export class Chrome {
     const bar = h('div', { class: 'format-bar', role: 'toolbar' }, children, picker);
     // The buttons never take the caret out of the text.
     bar.addEventListener('mousedown', (e) => e.preventDefault());
-    rec.bar = h('div', { class: `workbook wb-format${settings.density === 'compact' ? ' is-compact' : ''}` }, bar);
+    rec.bar = h('div', { class: `quiet-panes qp-format${settings.density === 'compact' ? ' is-compact' : ''}` }, bar);
     rec.barSignature = signature;
     view.contentEl.append(rec.bar);
   }
