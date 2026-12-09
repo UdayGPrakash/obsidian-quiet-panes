@@ -3,6 +3,13 @@
 Notable changes to Quiet Panes. Written by `npm run release` from the commit history;
 versions follow [semantic versioning](https://semver.org).
 
+## 0.3.2 - 2026-12-09
+
+### Fixed
+
+- Bring the formatting bar back after leaving reading view
+- Honour reduced motion without overriding other styles
+
 ## 0.3.1 - 2026-12-09
 
 (0.3.0 was tagged by mistake without its version bump and was never published.)
