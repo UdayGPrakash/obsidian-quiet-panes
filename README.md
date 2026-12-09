@@ -34,7 +34,8 @@ No hotkeys are set by default. Assign your own under **Settings → Hotkeys** (s
 
 ## Install
 
-Until the plugin is in Obsidian's community list:
+Once it is listed, search for "Quiet Panes" under **Settings → Community plugins → Browse**.
+Until then:
 
 - **By hand**: download `main.js`, `manifest.json` and `styles.css` from the latest release
   into `<vault>/.obsidian/plugins/quiet-panes/`, then enable Quiet Panes under
@@ -63,6 +64,9 @@ the sidebar, widening the sidebar on first run, and reading the attachments fold
 - "Open another vault" opens Obsidian's vault chooser; a plugin cannot switch vaults in
   place.
 - There is no read-only mode: Obsidian has no API for one.
+- Pin and favourite change one frontmatter line as text, so the rest of your frontmatter
+  keeps its exact formatting. Obsidian's own property editor may reformat it.
+- Not yet tested on phones and tablets. The formatting bar is desktop only.
 
 ## Development
 
