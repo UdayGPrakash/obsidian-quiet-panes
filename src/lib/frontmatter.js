@@ -19,44 +19,58 @@ export function frontmatterRange(text) {
   };
 }
 
+// A top-level `key: value` line. YAML lets the key be quoted, and a comment may follow the
+// value, so `"pinned": true # for now` is the same property as `pinned: true`.
+// Groups: 1 the key and colon, 2 the gap before the value, 3 the value, 4 a trailing comment
+// and spaces, 5 the line break.
 function lineRegex(key) {
-  return new RegExp(`^(${key}[ \\t]*:[ \\t]*)([^\\r\\n]*?)([ \\t]*)(\\r?\\n|$)`, 'm');
+  return new RegExp(`^((?:${key}|"${key}"|'${key}')[ \\t]*:)([ \\t]*)([^\\r\\n]*?)((?:[ \\t]+#[^\\r\\n]*)?[ \\t]*)(\\r?\\n|$)`, 'gm');
+}
+const TRUE = /^(true|True|TRUE)$/;
+function flagLines(inner, key) {
+  return [...inner.matchAll(lineRegex(key))];
 }
 
 export function getFlag(text, key) {
   const fm = frontmatterRange(text);
   if (!fm) return false;
-  const m = lineRegex(key).exec(text.slice(fm.innerStart, fm.innerEnd));
-  return !!m && /^(true|True|TRUE)$/.test(m[2]);
+  // YAML keeps the last of a repeated key.
+  const m = flagLines(text.slice(fm.innerStart, fm.innerEnd), key).at(-1);
+  return !!m && TRUE.test(m[3]);
 }
 
 export function setFlag(text, key, on) {
   const fm = frontmatterRange(text);
   if (!fm) {
     if (!on) return text;
-    const bom = text.charCodeAt(0) === 0xfeff ? '﻿' : '';
+    const bom = text.charCodeAt(0) === 0xfeff ? '\ufeff' : '';
     const body = bom ? text.slice(1) : text;
     const firstBreak = /\r\n|\n/.exec(body);
     const eol = firstBreak ? firstBreak[0] : '\n';
     return `${bom}---${eol}${key}: true${eol}---${eol}${body}`;
   }
   const inner = text.slice(fm.innerStart, fm.innerEnd);
-  const m = lineRegex(key).exec(inner);
+  const lines = flagLines(inner, key);
   if (on) {
-    if (m) {
-      if (/^(true|True|TRUE)$/.test(m[2])) return text;
-      const at = fm.innerStart + m.index + m[1].length;
-      return text.slice(0, at) + 'true' + text.slice(at + m[2].length);
+    if (!lines.length) return text.slice(0, fm.innerEnd) + `${key}: true${fm.eol}` + text.slice(fm.innerEnd);
+    // Set every line that names the property, however its key is written, and leave the
+    // key, its spacing and any comment as they are.
+    let out = inner;
+    for (const m of lines.reverse()) {
+      if (TRUE.test(m[3])) continue;
+      const at = m.index + m[1].length;
+      out = out.slice(0, at) + (m[2] || ' ') + 'true' + out.slice(at + m[2].length + m[3].length);
     }
-    return text.slice(0, fm.innerEnd) + `${key}: true${fm.eol}` + text.slice(fm.innerEnd);
+    return out === inner ? text : text.slice(0, fm.innerStart) + out + text.slice(fm.innerEnd);
   }
-  if (!m) return text;
-  const from = fm.innerStart + m.index;
-  const next = text.slice(0, from) + text.slice(from + m[0].length);
+  if (!lines.length) return text;
+  let out = inner;
+  for (const m of lines.reverse()) out = out.slice(0, m.index) + out.slice(m.index + m[0].length);
+  const next = text.slice(0, fm.innerStart) + out + text.slice(fm.innerEnd);
   // If that leaves the block Quiet Panes itself created (`---`, `---`), remove the block so
   // pinning and unpinning a note returns the file to its original bytes.
   const empty = `---${fm.eol}---${fm.eol}`;
-  if (next.startsWith(empty, fm.start) && inner === m[0]) {
+  if (out === '' && lines.length === 1 && lines[0][0] === inner && next.startsWith(empty, fm.start)) {
     return next.slice(0, fm.start) + next.slice(fm.start + empty.length);
   }
   return next;
