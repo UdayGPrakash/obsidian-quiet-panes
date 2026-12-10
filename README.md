@@ -4,14 +4,14 @@ A calm three-pane layout for Obsidian: a sidebar of pinned notes, favourites and
 a note list with previews, and your note, with notebook chips under the title and a small
 formatting bar.
 
-![Quiet Panes in Obsidian](docs/screenshots/paper.png)
+![The Workbook folder is selected. Archive and its 2023 subfolder appear in the sidebar, and the Old plan note from 2023 is visible in the Workbook list.](docs/screenshots/nested-folders.png)
 
 ## Who it is for
 
-Quiet Panes is built for one way of working: capture into an Inbox, file into a shallow
-set of folders (PARA's Projects, Areas, Resources and Archive fit well), pin what needs your
-attention, and start the day from a daily note. It works with deeper folder trees too. If you
-prefer to browse by tags or by the graph, this is probably not the plugin for you.
+Capture into an Inbox, file notes in folders, pin what needs your attention, and start
+from a daily note. Keep the folder tree as shallow or as deep as you need. PARA's Projects,
+Areas, Resources and Archive fit well. If you prefer to browse by tags or by the graph,
+Obsidian's own views may suit you better.
 [The workflow](docs/workflow.md) describes it in full, with what the plugin does not try to do.
 
 ## What it adds
@@ -20,7 +20,8 @@ prefer to browse by tags or by the graph, this is probably not the plugin for yo
   folders as Inbox (notes at the top level), stacks (top-level folders) and notebooks
   (folders inside them). Expand any folder to see its subfolders, including empty ones.
   Select a folder to see its notes and all notes below it. Hidden folders stay hidden.
-- **Note list**: title, preview, date. Drag a note onto a notebook to move it.
+- **Note list**: title, preview, date. Notes from a subfolder show where they live. Drag a
+  note onto the exact folder you want to move it to.
 - **Icons** come from Obsidian's own set, so they follow your theme. Right-click a notebook to give it one of 63 icons.
 - **On a note**: pin and favourite buttons, chips showing where the note lives, previous
   and next arrows on daily notes, and a floating formatting bar.
@@ -44,21 +45,22 @@ No hotkeys are set by default. Assign your own under **Settings → Hotkeys** (s
 
 ## Install
 
-Once it is listed, search for "Quiet Panes" under **Settings → Community plugins → Browse**.
-Until then:
+Open **Settings → Community plugins → Browse**, search for **Quiet Panes**, then choose
+**Install** and **Enable**. You can also open the [Obsidian community listing](https://community.obsidian.md/plugins/quiet-panes).
 
-- **By hand**: download `main.js`, `manifest.json` and `styles.css` from the latest release
-  into `<vault>/.obsidian/plugins/quiet-panes/`, then enable Quiet Panes under
-  **Settings → Community plugins**.
-- **With BRAT** (keeps it updated): add this repository in the BRAT plugin. The repository
-  is `UdayGPrakash/obsidian-quiet-panes`.
+Already installed? Go to **Settings → Community plugins → Check for updates**, then choose
+**Update** next to Quiet Panes when it's offered. The community listing may take time
+to pick up a new GitHub release.
 
-## Updating and releases
+To install a specific version, download `main.js`, `manifest.json` and `styles.css` from the
+[GitHub releases](https://github.com/UdayGPrakash/obsidian-quiet-panes/releases) into
+`<vault>/.obsidian/plugins/quiet-panes/`, then reload Obsidian and enable Quiet Panes under
+**Settings → Community plugins**. If you already use BRAT, you can add
+`UdayGPrakash/obsidian-quiet-panes` there instead.
 
-`npm version patch` (or `minor`/`major`) updates `package.json`, `manifest.json` and
-`versions.json` together. Push the tag (the plain version, no `v`) and the Release workflow
-builds and publishes the three files. `versions.json` maps each plugin version to the oldest
-Obsidian it supports, so older Obsidian installs are offered the last version that works.
+## Releases
+
+See [Contributing](CONTRIBUTING.md#releasing) for the release process.
 
 The plugin uses Obsidian's public API. A few conveniences use calls outside it, each one
 guarded so it is skipped if a future Obsidian removes it: opening the settings page from
