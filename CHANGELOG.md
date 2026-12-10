@@ -3,6 +3,12 @@
 Notable changes to Quiet Panes. Written by `npm run release` from the commit history;
 versions follow [semantic versioning](https://semver.org).
 
+## 0.4.0 - 2026-12-10
+
+### Added
+
+- Show nested folders and their notes
+
 ## 0.3.3 - 2026-12-09
 
 ### Fixed
