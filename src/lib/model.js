@@ -1,4 +1,4 @@
-// The information model: stacks (top-level folders) and notebooks (their subfolders).
+// Top-level folders are stacks; subfolders are notebooks at any depth.
 import { dirname } from './links.js';
 
 export function makeHiddenTest({ attachmentsFolder = '', hiddenFolders = [] } = {}) {
@@ -21,47 +21,41 @@ export function makeHiddenTest({ attachmentsFolder = '', hiddenFolders = [] } = 
   };
 }
 
-// Where a note appears: '' is the Inbox, 'Stack' is a stack's loose notes, 'Stack/Notebook'
-// is a notebook. Notes in deeper folders belong to the notebook above them and carry a label.
-export function containerOf(path) {
-  const dir = dirname(path);
-  if (!dir) return { container: '', from: '' };
-  const segs = dir.split('/');
-  if (segs.length <= 2) return { container: dir, from: '' };
-  return { container: segs.slice(0, 2).join('/'), from: `${segs[1]} / ${segs.slice(2).join(' / ')}` };
+// A note belongs to its exact folder. Root notes belong to the Inbox.
+export const containerOf = dirname;
+
+export function folderAncestors(path) {
+  const parts = path ? path.split('/') : [];
+  return parts.map((_, i) => parts.slice(0, i + 1).join('/'));
+}
+
+export function containsFolder(parent, folder) {
+  return folder === parent || (parent !== '' && folder.startsWith(parent + '/'));
 }
 
 export function buildTree(notePaths, dirs) {
-  const stacks = new Map();
-  const stack = (name) => {
-    if (!stacks.has(name)) stacks.set(name, { name, path: name, loose: 0, total: 0, notebooks: new Map() });
-    return stacks.get(name);
-  };
-  const notebook = (s, name) => {
-    if (!s.notebooks.has(name)) s.notebooks.set(name, { name, path: `${s.path}/${name}`, count: 0 });
-    return s.notebooks.get(name);
-  };
-  for (const d of dirs) {
-    const segs = d.split('/');
-    const s = stack(segs[0]);
-    if (segs.length >= 2) notebook(s, segs[1]);
+  const stacks = [];
+  const folders = new Map();
+  function ensureFolder(path) {
+    const existing = folders.get(path);
+    if (existing) return existing;
+    const parent = dirname(path);
+    const node = { name: path.slice(parent ? parent.length + 1 : 0), path, count: 0, children: [] };
+    folders.set(path, node);
+    (parent ? ensureFolder(parent).children : stacks).push(node);
+    return node;
   }
+
+  for (const dir of dirs) if (dir) ensureFolder(dir);
   let inbox = 0;
-  for (const p of notePaths) {
-    const { container } = containerOf(p);
-    if (!container) {
-      inbox++;
-      continue;
-    }
-    const segs = container.split('/');
-    const s = stack(segs[0]);
-    s.total++;
-    if (segs.length === 1) s.loose++;
-    else notebook(s, segs[1]).count++;
+  for (const path of notePaths) {
+    const dir = containerOf(path);
+    if (!dir) inbox++;
+    else for (const ancestor of folderAncestors(dir)) ensureFolder(ancestor).count++;
   }
+
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
-  return {
-    inbox,
-    stacks: [...stacks.values()].sort(byName).map((s) => ({ ...s, notebooks: [...s.notebooks.values()].sort(byName) })),
-  };
+  stacks.sort(byName);
+  for (const folder of folders.values()) folder.children.sort(byName);
+  return { inbox, stacks, folders };
 }

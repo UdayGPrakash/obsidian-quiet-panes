@@ -5,7 +5,7 @@ import { taskInput, toggleWrap } from '../src/commands.js';
 import { setHeading, toggleList } from '../src/lib/format.js';
 import { countContents, trashSummary } from '../src/lib/contents.js';
 import { setFlag, getFlag } from '../src/lib/frontmatter.js';
-import { buildTree, containerOf, makeHiddenTest } from '../src/lib/model.js';
+import { buildTree, containerOf, containsFolder, folderAncestors, makeHiddenTest } from '../src/lib/model.js';
 import { normaliseSettings, DEFAULT_SETTINGS, FORMAT_BUTTONS } from '../src/lib/options.js';
 import { THEMES, contrast } from '../src/lib/themes.js';
 
@@ -144,17 +144,28 @@ test('pin and favourite edit one frontmatter line and keep every other byte', ()
   assert.equal(setFlag(setFlag(bom, 'pinned', true), 'pinned', false), bom);
 });
 
-test('folders become Inbox, stacks and notebooks; deeper folders roll up', () => {
-  assert.deepEqual(containerOf('Note.md'), { container: '', from: '' });
-  assert.equal(containerOf('Areas/Note.md').container, 'Areas');
-  assert.deepEqual(containerOf('Areas/Meetings/Deep/Er/Note.md'), { container: 'Areas/Meetings', from: 'Meetings / Deep / Er' });
-  const tree = buildTree(['a.md', 'Areas/b.md', 'Areas/Meetings/c.md', 'Areas/Meetings/Old/d.md'], ['Areas', 'Areas/Meetings', 'Areas/Meetings/Old', 'Empty']);
-  const flat = JSON.stringify(tree, (k, v) => (v instanceof Map ? [...v.values()] : v));
-  assert.ok(flat.includes('"path":"Areas/Meetings","count":2'));
-  assert.ok(flat.includes('"name":"Empty"') && !flat.includes('Areas/Meetings/Old'));
-  const hidden = makeHiddenTest({ attachmentsFolder: 'Attachments', hiddenFolders: ['Templates'] });
-  assert.ok(hidden('.obsidian') && hidden('Attachments/Sub') && hidden('Templates'));
-  assert.ok(!hidden('Areas') && !hidden('Templates and more') && !hidden(''));
+test('nested and empty folders are represented with recursive visible note counts', () => {
+  const hidden = makeHiddenTest({ attachmentsFolder: 'Attachments', hiddenFolders: ['Areas/Meetings/Private'] });
+  assert.equal(containerOf('Areas/Meetings/Old/2023/d.md'), 'Areas/Meetings/Old/2023');
+  const paths = ['a.md', 'Areas/b.md', 'Areas/Meetings/c.md', 'Areas/Meetings/Old/2023/d.md',
+    'Areas/Meetings/Private/no.md', 'Attachments/no.md', 'Areas/Meetings Plus/other.md'];
+  const tree = buildTree(paths.filter((path) => !hidden(containerOf(path))),
+    ['Areas/Meetings/Old/Empty', 'Areas/Meetings/Private', 'Empty'].filter((path) => !hidden(path)));
+  assert.equal(tree.inbox, 1);
+  assert.deepEqual(tree.stacks.map((s) => [s.path, s.count]), [['Areas', 4], ['Empty', 0]]);
+  assert.deepEqual(tree.folders.get('Areas/Meetings').children.map((n) => [n.name, n.count]), [['Old', 1]]);
+  assert.deepEqual(tree.folders.get('Areas/Meetings/Old').children.map((n) => [n.name, n.count]), [['2023', 1], ['Empty', 0]]);
+  assert.ok(!tree.folders.has('Areas/Meetings/Private') && !tree.folders.has('Attachments'));
+  assert.ok(hidden('.obsidian') && hidden('Attachments/Sub') && !hidden('Areas') && !hidden(''));
+});
+
+test('the selected folder includes its descendants but not lookalike siblings or Inbox', () => {
+  const selected = 'Areas/Meetings';
+  assert.ok(containsFolder(selected, selected));
+  assert.ok(containsFolder(selected, 'Areas/Meetings/Old/2023'));
+  assert.ok(!containsFolder(selected, 'Areas/Meetings Plus') && !containsFolder(selected, ''));
+  assert.ok(containsFolder('', '') && !containsFolder('', 'Areas'));
+  assert.deepEqual(folderAncestors('Areas/Meetings/Old'), ['Areas', 'Areas/Meetings', 'Areas/Meetings/Old']);
 });
 
 test('settings survive a hand-edited or older data.json', () => {

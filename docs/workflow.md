@@ -2,12 +2,11 @@
 
 Quiet Panes is not a general-purpose file browser. It assumes one way of keeping notes and
 makes that way fast. If you work like this, it will feel like the app was laid out for you.
-If you don't, Obsidian's own file explorer, or a plugin built around tags or deep folder
-trees, will serve you better.
+If you prefer to browse by tags or the graph, Obsidian’s own views may serve you better.
 
 ## In one paragraph
 
-You capture into an **Inbox**, file notes into a **shallow, two-level** set of folders,
+You capture into an **Inbox**, file notes into a **set of folders**,
 **pin what needs your attention**, keep **favourites one click away**, and start
 each day from a **daily note**. You read and write one note at a time, and you find things
 by where they live or by searching, not by browsing a graph or a tag tree.
@@ -53,10 +52,10 @@ The same shape suits any scheme with a few broad categories and one level beneat
 Johnny.Decimal areas and categories, a folder per client with a folder per engagement, a
 folder per course with a folder per module.
 
-Two levels is a deliberate limit. A folder nested deeper still works: its notes appear in
-the notebook above it, labelled with the subfolder they came from. But the sidebar will
-not show a third level, because the workflow is to decide between a handful of notebooks,
-not to navigate a tree.
+You can keep this structure shallow or nest it further. Use the arrow beside a folder
+to show or hide its subfolders. Selecting a folder shows notes directly in it and
+in every subfolder, with each note’s location in the list. Empty folders are visible;
+folders in **Hidden folders** remain excluded. The Inbox shows only notes at the vault root.
 
 ## A day with it
 
@@ -68,14 +67,13 @@ not to navigate a tree.
 4. **Go back to Favourites.** Notes you return to again and again: checklists, reference
    tables, people notes. Favourites stay in the sidebar and do not change the list order.
 5. **File when the Inbox gets long.** Drag notes from the list onto a notebook.
-6. **Find by place or by search.** Click a stack to see everything in it, newest first,
+6. **Find by place or by search.** Click a folder to see everything in it, newest first,
    with previews; or search titles and text.
 
 ## What it does not try to do
 
 - **Tag-first organisation.** Tags work as they always do in Obsidian, but the navigator
   is organised by folder.
-- **Deep hierarchies.** More than two levels are flattened, as described above.
 - **Graph or backlink exploration.** Use Obsidian's own views for those.
 - **Many notes side by side.** The layout is built around one note at a time. Obsidian's
   tabs and splits still work; the navigator follows whichever note is active.

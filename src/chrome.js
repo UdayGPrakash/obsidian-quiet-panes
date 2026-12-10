@@ -120,7 +120,7 @@ export class Chrome {
     // The chips sit inside the editor, so they are rebuilt only when what they show has
     // changed; touching them on every save would make the editor measure itself again.
     const daily = settings.dailyNav ? store.dailyInfo(path) : null;
-    const sig = [path, meta.container, meta.from, daily?.prev, daily?.next, daily?.isToday, (meta.container ? meta.container.split('/') : ['']).map((_, i, all) => store.containerIcon(all.slice(0, i + 1).join('/'))).join(',')].join('\u001f');
+    const sig = [path, meta.container, daily?.prev, daily?.next, daily?.isToday, (meta.container ? meta.container.split('/') : ['']).map((_, i, all) => store.containerIcon(all.slice(0, i + 1).join('/'))).join(',')].join('\u001f');
     for (const title of view.containerEl.querySelectorAll('.inline-title')) {
       let host = title.nextElementSibling;
       if (host?.classList.contains('qp-where') && !rec.wheres.includes(host)) rec.wheres.push(host);
@@ -139,7 +139,6 @@ export class Chrome {
         },
       }, icon(store.containerIcon(target), { size: 13 }), h('span', null, label));
       const chips = parts.length ? parts.map((p, i) => chip(p, parts.slice(0, i + 1).join('/'))) : [chip('Inbox', '')];
-      if (meta.from) chips.push(h('span', { class: 'note-chip is-static', title: `In the folder ${meta.from}` }, `from ${meta.from}`));
       if (daily) {
         chips.push(h('span', { class: 'daily-nav' },
           iconButton('back', 'Previous daily note', { class: 'icon-button is-small', disabled: !daily.prev, onClick: () => daily.prev && actions.openNote(daily.prev) }),

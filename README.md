@@ -9,16 +9,17 @@ formatting bar.
 ## Who it is for
 
 Quiet Panes is built for one way of working: capture into an Inbox, file into a shallow
-two-level set of folders (PARA's Projects, Areas, Resources and Archive fit exactly), keep a
-pin what needs your attention, and start the day from a daily note. If your vault is organised
-by tags, by a deep folder tree or around the graph, this is probably not the plugin for you.
+set of folders (PARA's Projects, Areas, Resources and Archive fit well), pin what needs your
+attention, and start the day from a daily note. It works with deeper folder trees too. If you
+prefer to browse by tags or by the graph, this is probably not the plugin for you.
 [The workflow](docs/workflow.md) describes it in full, with what the plugin does not try to do.
 
 ## What it adds
 
 - **Navigator** (left sidebar): Today and periodic notes, Pinned, Favourites, and your
   folders as Inbox (notes at the top level), stacks (top-level folders) and notebooks
-  (folders inside them). Deeper folders roll up into their notebook.
+  (folders inside them). Expand any folder to see its subfolders, including empty ones.
+  Select a folder to see its notes and all notes below it. Hidden folders stay hidden.
 - **Note list**: title, preview, date. Drag a note onto a notebook to move it.
 - **Icons** come from Obsidian's own set, so they follow your theme. Right-click a notebook to give it one of 63 icons.
 - **On a note**: pin and favourite buttons, chips showing where the note lives, previous
