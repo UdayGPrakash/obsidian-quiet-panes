@@ -17,10 +17,10 @@ by where they live or by searching, not by browsing a graph or a tag tree.
 | --- | --- | --- |
 | Jot something down without deciding where it goes | **Inbox** | a note at the top level of the vault |
 | Group work by broad kind | **Stack** | a top-level folder |
-| Keep the notes for one project or topic together | **Notebook** | a folder inside a stack |
+| Keep the notes for one project or topic together | **Notebook** | a folder at any depth inside a stack |
 | Put a note in front of you until you have dealt with it | **Pinned** | `pinned: true` in the note |
 | Keep the things you come back to again and again close | **Favourites** | `favorite: true` in the note |
-| Start the day, log as you go | **Today** | your daily note (and weekly, monthly, quarterly if you use Periodic Notes) |
+| Start the day, log as you go | **Today** | your daily note; Quiet Panes can also open weekly, monthly and quarterly notes with Periodic Notes |
 
 Nothing is stored outside your notes and folders except the order of pinned notes and the
 icons you give notebooks. Stop using the plugin and the structure is still plain folders.
@@ -40,6 +40,8 @@ and Archives. That maps directly:
     Inbox                    notes at the top level, waiting to be filed
     Projects/                stack
       Website relaunch/      notebook
+        Research/            subfolder
+          Interviews/        another level
       Hiring/                notebook
     Areas/                   stack
       Health/                notebook
@@ -52,10 +54,15 @@ The same shape suits any scheme with a few broad categories and one level beneat
 Johnny.Decimal areas and categories, a folder per client with a folder per engagement, a
 folder per course with a folder per module.
 
-You can keep this structure shallow or nest it further. Use the arrow beside a folder
-to show or hide its subfolders. Selecting a folder shows notes directly in it and
-in every subfolder, with each note’s location in the list. Empty folders are visible;
-folders in **Hidden folders** remain excluded. The Inbox shows only notes at the vault root.
+## Look at one folder or the whole project
+
+Use the arrow beside a folder to expand or collapse its subfolders. The arrow changes
+what you see in the sidebar, not which notes are listed. Click **Website relaunch**
+to see notes from the project itself, **Research**, and **Interviews** in one list.
+Click **Interviews** to narrow the list. A note from deeper down shows its location.
+
+Empty folders are visible. Folders in **Hidden folders** and their contents stay out
+of the navigator and folder lists. **Inbox** still shows only the notes at the vault root.
 
 ## A day with it
 
@@ -66,9 +73,9 @@ folders in **Hidden folders** remain excluded. The Inbox shows only notes at the
 3. **Capture into the Inbox.** New thoughts go in as top-level notes. Don't file yet.
 4. **Go back to Favourites.** Notes you return to again and again: checklists, reference
    tables, people notes. Favourites stay in the sidebar and do not change the list order.
-5. **File when the Inbox gets long.** Drag notes from the list onto a notebook.
-6. **Find by place or by search.** Click a folder to see everything in it, newest first,
-   with previews; or search titles and text.
+5. **File when the Inbox gets long.** Drag notes from the list onto the folder where you want them.
+6. **Find by place or by search.** Click a folder to see its notes and its subfolders’
+   notes, with previews; or search titles and text.
 
 ## What it does not try to do
 

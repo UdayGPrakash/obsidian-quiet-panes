@@ -273,6 +273,12 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await waitFor(async () => (await archive.getAttribute('aria-expanded')) === 'false');
     assert.equal(await deep.count(), 0);
     await archive.locator('.twisty').click();
+    if (process.env.QUIET_PANES_SHOTS) {
+      await openFromList('Design notes');
+      await waitFor(async () => (await page.locator('.list-head h2').textContent()) === 'Workbook');
+      await page.locator('.qp-nav .note-row:has(.note-row-title:text-is("Old plan")) .note-row-from').waitFor();
+      await shot('nested-folders');
+    }
     await deep.click();
     await waitFor(async () => (await page.locator('.list-head h2').textContent()) === '2023');
     assert.deepEqual(await page.locator('.qp-nav .note-row-title').allTextContents(), ['Old plan']);
