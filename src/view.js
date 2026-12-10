@@ -167,7 +167,7 @@ export class QuietPanesView extends ItemView {
     const a = this.actions;
     showMenu(at, [
       { label: 'New note here', icon: 'plus', onSelect: () => (this.store.selectContainer(path), a.createNote(path)) },
-      isStack ? { label: 'New notebook…', icon: 'book-plus', onSelect: () => a.createFolder(path) } : null,
+      { label: isStack ? 'New notebook…' : 'New subfolder…', icon: 'book-plus', onSelect: () => a.createFolder(path) },
       'separator',
       isStack ? null : { label: 'Change icon…', icon: 'image', onSelect: () => a.chooseNotebookIcon(path) },
       { label: 'Rename…', icon: 'pencil', onSelect: () => a.renameFolder(path) },
@@ -239,8 +239,8 @@ export class QuietPanesView extends ItemView {
     const { store } = this;
     const selected = store.ui.container === path;
     const row = h('div', {
-      class: `side-row side-container level-${level}${selected ? ' is-selected' : ''}`, role: 'button', tabIndex: -1,
-      dataset: { row: '', key: `c:${path}`, container: path }, 'aria-current': selected ? 'true' : undefined, 'aria-expanded': expandable ? String(expanded) : undefined,
+      class: `side-row side-container level-${Math.min(level, 5)}${selected ? ' is-selected' : ''}`, role: 'button', tabIndex: -1,
+      dataset: { row: '', key: `c:${path}`, container: path }, title: level ? path : undefined, 'aria-current': selected ? 'true' : undefined, 'aria-expanded': expandable ? String(expanded) : undefined,
       onClick: () => {
         store.selectContainer(path);
         if (expandable && !expanded) store.toggleStack(path, true);
@@ -363,11 +363,15 @@ export class QuietPanesView extends ItemView {
         body.append(h('div', { class: 'side-heading' }, h('h2', null, 'Notes'),
           opt.showNewStack ? iconButton('plus', 'New stack', { class: 'icon-button is-small', onClick: () => this.actions.createFolder(''), dataset: { key: 'new-stack' } }) : null));
         body.append(this.containerRow({ path: '', label: 'Inbox', count: store.tree.inbox, iconName: 'inbox' }));
-        for (const s of store.tree.stacks) {
-          const open = expanded.has(s.path);
-          body.append(this.containerRow({ path: s.path, label: s.name, count: s.total, iconName: 'stack', expandable: s.notebooks.length > 0, expanded: open, isStack: true }));
-          if (open) for (const n of s.notebooks) body.append(this.containerRow({ path: n.path, label: n.name, count: n.count, iconName: store.containerIcon(n.path), level: 1 }));
-        }
+        const renderFolder = (folder, level) => {
+          const open = expanded.has(folder.path);
+          body.append(this.containerRow({
+            path: folder.path, label: folder.name, count: folder.count, iconName: store.containerIcon(folder.path),
+            expandable: folder.children.length > 0, expanded: open, isStack: level === 0, level,
+          }));
+          if (open) for (const child of folder.children) renderFolder(child, level + 1);
+        };
+        for (const s of store.tree.stacks) renderFolder(s, 0);
         if (!store.tree.stacks.length) body.append(h('p', { class: 'side-empty' }, 'Top-level folders in your vault appear here as stacks.'));
       }
       const top = opt.showHeader || opt.showSettingsButton
@@ -385,10 +389,11 @@ export class QuietPanesView extends ItemView {
     const { store, actions } = this;
     const open = note.path === store.open;
     const opt = this.plugin.settings;
-    const location = !opt.showLocation ? null
-      : note.container !== store.ui.container
-        ? h('span', { class: 'note-row-from', title: `In the notebook ${store.containerLabel(note.container)}` }, icon(store.containerIcon(note.container), { size: 12 }), h('span', null, note.from || store.containerLabel(note.container)))
-        : note.from ? h('span', { class: 'note-row-from', title: `In the folder ${note.from}` }, `from ${note.from}`) : null;
+    const current = store.ui.container;
+    const relative = current && note.container.startsWith(current + '/') ? note.container.slice(current.length + 1) : note.container;
+    const location = opt.showLocation && note.container !== current
+      ? h('span', { class: 'note-row-from', title: `In ${note.container || 'Inbox'}` }, icon(store.containerIcon(note.container), { size: 12 }), h('span', null, relative.replaceAll('/', ' / ') || 'Inbox'))
+      : null;
     const el = h('div', {
       class: `note-row${open ? ' is-open' : ''}`, role: 'button', tabIndex: -1, draggable: true,
       dataset: { row: '', key: `n:${note.path}` }, 'aria-current': open ? 'true' : undefined,
@@ -429,12 +434,11 @@ export class QuietPanesView extends ItemView {
   emptyState() {
     const { store } = this;
     const c = store.ui.container;
-    const stack = store.tree.stacks.find((s) => s.path === c);
-    const hasNotebooks = stack && stack.notebooks.length > 0;
+    const hasSubfolders = Boolean(store.tree.folders.get(c)?.children.length);
     return h('div', { class: 'empty' },
       h('div', { class: 'empty-art', 'aria-hidden': 'true' }, icon(store.containerIcon(c), { size: 28 })),
       h('h3', null, c === '' ? 'The Inbox is empty' : 'No notes here yet'),
-      h('p', null, c === '' ? 'Notes at the top of your vault land here.' : hasNotebooks ? 'Notes in this stack and its notebooks appear here.' : 'Start one and it is saved straight into this folder.'),
+      h('p', null, c === '' ? 'Notes at the top of your vault land here.' : hasSubfolders ? 'Notes in this folder and its subfolders appear here.' : 'Start one and it is saved straight into this folder.'),
       h('button', { type: 'button', class: 'button', onClick: () => this.actions.createNote(c) }, 'New note'));
   }
 
@@ -454,7 +458,7 @@ export class QuietPanesView extends ItemView {
       const cache = new Map();
       const rows = shown.map((n) => {
         const preview = opt.showPreviews ? store.preview(n) : undefined;
-        const sig = [shape, n.title, n.mtime, n.pinned, n.favorite, n.container, n.from, n.path === store.open, preview ?? '\u0000', store.containerIcon(n.container)].join('\u001f');
+        const sig = [shape, n.title, n.mtime, n.pinned, n.favorite, n.container, n.path === store.open, preview ?? '\u0000', store.containerIcon(n.container)].join('\u001f');
         const hit = this.rows.get(n.path);
         const row = hit?.sig === sig ? hit : { sig, el: this.noteRow(n, preview) };
         cache.set(n.path, row);

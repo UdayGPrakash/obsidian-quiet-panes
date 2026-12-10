@@ -163,7 +163,7 @@ export class Actions {
   }
   async moveNoteDialog(path) {
     const meta = this.store.byPath.get(path);
-    const folder = await pickModal(this.app, { title: `Move “${titleOf(path)}” to…`, options: this.store.moveTargets(meta?.from ? null : meta?.container) });
+    const folder = await pickModal(this.app, { title: `Move “${titleOf(path)}” to…`, options: this.store.moveTargets(meta?.container) });
     if (folder !== null && folder !== undefined) await this.moveNote(path, folder);
   }
   async trashNote(path) {
@@ -181,8 +181,8 @@ export class Actions {
   // ---- stacks and notebooks -----------------------------------------------------------
 
   async createFolder(parent) {
-    const kind = parent ? 'notebook' : 'stack';
-    const name = await promptModal(this.app, { title: parent ? `New notebook in ${basename(parent)}` : 'New stack', label: 'Name', confirm: 'Create', validate: validateName, hint: parent ? '' : 'A stack is a top-level folder in your vault.' });
+    const kind = !parent ? 'stack' : parent.includes('/') ? 'subfolder' : 'notebook';
+    const name = await promptModal(this.app, { title: parent ? `New ${kind} in ${basename(parent)}` : 'New stack', label: 'Name', confirm: 'Create', validate: validateName, hint: parent ? '' : 'A stack is a top-level folder in your vault.' });
     if (!name) return;
     const path = join(parent, name);
     if (this.app.vault.getAbstractFileByPath(path)) return new Notice(`There is already a folder called “${name}” here.`);

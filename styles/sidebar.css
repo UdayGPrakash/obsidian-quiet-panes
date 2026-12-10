@@ -34,7 +34,12 @@
 .side-count { font-size: 11px; color: var(--sidebar-muted); font-variant-numeric: tabular-nums; }
 /* The Inbox count is the one that asks for attention: notes waiting to be filed. */
 .side-container[data-container=""] .side-count { color: var(--sidebar-text); font-weight: 600; }
-.side-container.level-1 { padding-left: 30px; }
+.side-container.level-1 { padding-inline-start: 24px; }
+.side-container.level-2 { padding-inline-start: 38px; }
+.side-container.level-3 { padding-inline-start: 52px; }
+.side-container.level-4 { padding-inline-start: 66px; }
+/* Keep labels readable even when the vault is deeply nested. */
+.side-container.level-5 { padding-inline-start: 80px; }
 .twisty { width: 14px; height: 20px; margin: 0 -3px 0 -3px; display: grid; place-items: center; border-radius: 4px; flex: none; }
 .twisty .icon { transition: rotate var(--qp-dur, 120ms) var(--ease); }
 .twisty.is-open .icon { rotate: 90deg; }

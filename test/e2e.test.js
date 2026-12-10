@@ -258,6 +258,29 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await shot('notebook');
   });
 
+  await t.test('nested folders expand and parent lists include notes below them', async () => {
+    const row = (folder) => page.locator(`.side-container[data-container="${folder}"]`);
+    await row('Projects').click();
+    await row('Projects/Workbook').click();
+    await waitFor(() => page.locator('.qp-nav .note-row-title').filter({ hasText: /^Old plan$/ }).count());
+    const archive = row('Projects/Workbook/Archive');
+    assert.equal(await archive.locator('.side-count').textContent(), '1');
+    const deep = row('Projects/Workbook/Archive/2023');
+    // Opening every note earlier can reveal this path with Follow Open enabled.
+    if ((await archive.getAttribute('aria-expanded')) === 'true') {
+      await archive.locator('.twisty').click();
+    }
+    await waitFor(async () => (await archive.getAttribute('aria-expanded')) === 'false');
+    assert.equal(await deep.count(), 0);
+    await archive.locator('.twisty').click();
+    await deep.click();
+    await waitFor(async () => (await page.locator('.list-head h2').textContent()) === '2023');
+    assert.deepEqual(await page.locator('.qp-nav .note-row-title').allTextContents(), ['Old plan']);
+    await archive.locator('.twisty').click();
+    await waitFor(async () => !(await deep.count()));
+    assert.deepEqual(await page.locator('.qp-nav .note-row-title').allTextContents(), ['Old plan']);
+  });
+
   await t.test('search finds notes by title and by text', async () => {
     await page.click('.qp-nav [data-key="list-search"]');
     await page.waitForSelector('.prompt-input');

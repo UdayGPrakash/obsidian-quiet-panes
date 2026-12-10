@@ -2,10 +2,10 @@
 // and the small amount of interface state that is kept per device. Everything is read
 // through Obsidian's Vault and MetadataCache; nothing here touches the file system itself.
 import { TFile, TFolder, normalizePath } from 'obsidian';
-import { buildTree, containerOf, makeHiddenTest } from './lib/model.js';
+import { buildTree, containerOf, containsFolder, folderAncestors, makeHiddenTest } from './lib/model.js';
 import { stripMarkdown, previewText } from './lib/preview.js';
 import { PERIODS, periodicConfig, dailyPath, dateOfDaily, startOfPeriod } from './lib/daily.js';
-import { basename, dirname } from './lib/links.js';
+import { basename } from './lib/links.js';
 
 const UI_KEY = 'quiet-panes-ui';
 const DEFAULT_UI = { container: '', expandedStacks: [], collapsedSections: [], sideWidth: 220, pane: 'side' };
@@ -19,7 +19,7 @@ export class Store {
     this.app = plugin.app;
     this.notes = [];
     this.byPath = new Map();
-    this.tree = { inbox: 0, stacks: [] };
+    this.tree = buildTree([], []);
     this.open = null;
     this.ready = false;
     this.periodic = periodicConfig({});
@@ -122,14 +122,13 @@ export class Store {
     const notes = [];
     for (const file of vault.getMarkdownFiles()) {
       const fm = metadataCache.getFileCache(file)?.frontmatter;
-      const { container, from } = containerOf(file.path);
+      const container = containerOf(file.path);
       notes.push({
         path: file.path,
         title: file.basename,
         mtime: file.stat.mtime,
         container,
-        from,
-        hidden: isHidden(dirname(file.path)),
+        hidden: isHidden(container),
         pinned: isTrue(fm?.pinned),
         favorite: isTrue(fm?.favorite),
       });
@@ -139,23 +138,22 @@ export class Store {
       if (f instanceof TFolder && f.path && f.path !== '/' && !isHidden(f.path)) dirs.push(f.path);
     }
     const tree = buildTree(notes.filter((n) => !n.hidden).map((n) => n.path), dirs);
-    const icons = this.plugin.settings.notebookIcons;
-    for (const s of tree.stacks) for (const n of s.notebooks) n.icon = icons[n.path] ?? '';
     this.notes = notes;
     this.byPath = new Map(notes.map((n) => [n.path, n]));
     this.tree = tree;
-    if (!this.containerExists(this.ui.container)) this.ui.container = this.byPath.get(this.open)?.container ?? '';
+    if (!this.containerExists(this.ui.container)) {
+      const open = this.byPath.get(this.open);
+      this.ui.container = open && !open.hidden ? open.container : '';
+    }
     this.dailyCache = null;
   }
 
   visibleNotes() {
     return this.notes.filter((n) => !n.hidden);
   }
-  // A stack lists its own notes and those of every notebook inside it; a notebook or the
-  // Inbox lists only its own.
+  // Folders include all descendants; the Inbox only lists root notes.
   notesIn(container) {
-    const inside = container && !container.includes('/') ? container + '/' : null;
-    const list = this.visibleNotes().filter((n) => n.container === container || (inside && n.container.startsWith(inside)));
+    const list = this.visibleNotes().filter((n) => containsFolder(container, n.container));
     const first = this.plugin.settings.pinnedFirst;
     // Pinned notes are the ones that need attention, so they lead their notebook's list.
     return list.sort((a, b) => (first ? Number(b.pinned) - Number(a.pinned) : 0) || b.mtime - a.mtime);
@@ -172,24 +170,22 @@ export class Store {
     return c ? basename(c) : 'Inbox';
   }
   containerExists(c) {
-    return c === '' || this.tree.stacks.some((s) => s.path === c || s.notebooks.some((n) => n.path === c));
+    return c === '' || this.tree.folders.has(c);
   }
-  notebookAt(c) {
-    return this.tree.stacks.flatMap((s) => s.notebooks).find((n) => n.path === c);
-  }
-  // Icon name in the Quiet Panes icon set for the Inbox, a stack, or a notebook.
   containerIcon(c) {
     if (c === '') return 'inbox';
     if (!c.includes('/')) return 'stack';
-    const id = this.notebookAt(c)?.icon;
+    const id = this.plugin.settings.notebookIcons[c];
     return id ? `nb-${id}` : 'notebook';
   }
   moveTargets(current) {
     const out = [{ value: '', label: 'Inbox', icon: 'inbox', current: current === '' }];
-    for (const s of this.tree.stacks) {
-      out.push({ value: s.path, label: s.name, icon: 'stack', current: current === s.path });
-      for (const n of s.notebooks) out.push({ value: n.path, label: `${s.name} › ${n.name}`, icon: this.containerIcon(n.path), current: current === n.path });
-    }
+    const visit = (folder) => {
+      const c = folder.path;
+      out.push({ value: c, label: c.replaceAll('/', ' › '), icon: this.containerIcon(c), current: current === c });
+      for (const child of folder.children) visit(child);
+    };
+    for (const s of this.tree.stacks) visit(s);
     return out;
   }
 
@@ -233,7 +229,7 @@ export class Store {
   // ---- selection ----------------------------------------------------------------------
 
   selectContainer(container) {
-    this.saveUi({ container, pane: 'list' });
+    this.saveUi({ ...this.revealPatch(container), pane: 'list' });
     this.notify('selection');
   }
   showPane(pane) {
@@ -266,10 +262,11 @@ export class Store {
     this.notify('open', 'selection');
   }
   reveal(meta) {
-    const patch = { container: meta.container };
-    const stack = meta.container.split('/')[0];
-    if (meta.container.includes('/') && !this.ui.expandedStacks.includes(stack)) patch.expandedStacks = [...this.ui.expandedStacks, stack];
-    this.saveUi(patch);
+    this.saveUi(this.revealPatch(meta.container));
+  }
+  revealPatch(container) {
+    const ancestors = folderAncestors(container).slice(0, -1);
+    return { container, expandedStacks: [...new Set([...this.ui.expandedStacks, ...ancestors])] };
   }
 
   // Keep stored paths pointing at the same things after a rename or move in Obsidian.
@@ -286,7 +283,10 @@ export class Store {
       this.plugin.saveSettings();
     }
     for (const key of [...this.previews.keys()]) if (gone(key)) this.previews.delete(key);
-    if (gone(this.ui.container)) this.saveUi({ container: '' });
+    const expandedStacks = this.ui.expandedStacks.filter((p) => !gone(p));
+    if (gone(this.ui.container) || expandedStacks.length !== this.ui.expandedStacks.length) {
+      this.saveUi({ container: gone(this.ui.container) ? '' : this.ui.container, expandedStacks });
+    }
   }
   renamed(file, oldPath) {
     const swap = (p) => (p === oldPath ? file.path : p.startsWith(oldPath + '/') ? file.path + p.slice(oldPath.length) : p);
