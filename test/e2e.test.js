@@ -266,6 +266,11 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     const archive = row('Projects/Workbook/Archive');
     assert.equal(await archive.locator('.side-count').textContent(), '1');
     const deep = row('Projects/Workbook/Archive/2023');
+    // Opening every note earlier can reveal this path with Follow Open enabled.
+    if ((await archive.getAttribute('aria-expanded')) === 'true') {
+      await archive.locator('.twisty').click();
+    }
+    await waitFor(async () => (await archive.getAttribute('aria-expanded')) === 'false');
     assert.equal(await deep.count(), 0);
     await archive.locator('.twisty').click();
     await deep.click();
