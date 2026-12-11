@@ -300,7 +300,7 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   await t.test('every control can be switched off, and compact density applies', async () => {
     await openFromList(await page.locator('.qp-nav .note-row-title').first().textContent());
     await set({ showPinned: false, showFavourites: false, showPeriods: false, showCounts: false, showNewStack: false, showHeader: false, showSettingsButton: false });
-    assert.equal(await page.locator('.qp-nav .side-fold, .qp-nav .side-period, .qp-nav .vault-switch, .qp-nav [data-key="settings"], .qp-nav [data-key="new-stack"]').count(), 0);
+    assert.equal(await page.locator('.qp-nav .side-fold, .qp-nav .side-period, .qp-nav .vault-switch, .qp-nav [data-key="settings"], .qp-nav [data-key="new"]').count(), 0);
     assert.equal((await page.locator('.qp-nav .side-count').allTextContents()).join(''), '');
     await set({ showNewNote: false, showSearch: false, showPreviews: false, showDates: false, showFlags: false, showLocation: false });
     assert.equal(await page.locator('.qp-nav [data-key="new-note"], .qp-nav [data-key="list-search"], .qp-nav .note-row-preview, .qp-nav .note-row time, .qp-nav .note-row-flag, .qp-nav .note-row-from').count(), 0);
@@ -439,7 +439,8 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   });
 
   await t.test('stacks and notebooks can be created, given an icon, renamed and deleted', async () => {
-    await page.click('.qp-nav [data-key="new-stack"]');
+    await page.click('.qp-nav [data-key="new"]');
+    await menuItem('New stack…').click();
     await fill('Trials', 'Create');
     await waitFor(() => exists('Trials'));
     const stack = page.locator('.side-container[data-container="Trials"]');
@@ -492,6 +493,30 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await waitFor(async () => !(await exists('Trials')));
     await waitFor(async () => (await stack.count()) === 0);
     await waitFor(() => plugin((p) => !Object.keys(p.settings.notebookIcons).some((k) => k.startsWith('Trials'))));
+  });
+
+  await t.test('the + beside Notes makes a note or a notebook where the selection is', async () => {
+    await selectContainer('');
+    await page.click('.qp-nav [data-key="new"]');
+    await waitFor(() => menuItem('New notebook…').count());
+    assert.match(await menuItem('New notebook…').getAttribute('class'), /is-disabled/);
+    await page.keyboard.press('Escape');
+
+    await selectContainer('Projects/Workbook');
+    await page.click('.qp-nav [data-key="new"]');
+    await menuItem('New notebook in Projects…').click();
+    await fill('From the plus', 'Create');
+    await waitFor(() => exists('Projects/From the plus'));
+
+    await selectContainer('Projects/Workbook');
+    await page.click('.qp-nav [data-key="new"]');
+    await menuItem('New note').click();
+    await waitFor(() => exists('Projects/Workbook/Untitled.md'));
+    await page.keyboard.press('Escape');
+    await plugin(async (p) => {
+      for (const path of ['Projects/Workbook/Untitled.md', 'Projects/From the plus']) await p.app.vault.delete(p.app.vault.getAbstractFileByPath(path), true);
+    });
+    await waitFor(async () => !(await exists('Projects/From the plus')));
   });
 
   await t.test('Today opens the daily note, with arrows to the days around it', async () => {

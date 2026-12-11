@@ -48,7 +48,7 @@ export class QuietPanesSettingTab extends PluginSettingTab {
     toggle('Pinned', 'The list of pinned notes.', 'showPinned');
     toggle('Favourites', 'The list of favourite notes.', 'showFavourites');
     toggle('Note counts', 'The number of notes beside each stack and notebook.', 'showCounts');
-    toggle('New stack button', 'The + beside “Notes”.', 'showNewStack');
+    toggle('New button', 'The + beside “Notes”, for a new note, notebook or stack.', 'showNewStack');
 
     heading('Note list', 'The right pane of the navigator.');
     toggle('New note button', 'The round compose button above the list.', 'showNewNote');
