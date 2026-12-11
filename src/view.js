@@ -175,6 +175,19 @@ export class QuietPanesView extends ItemView {
     ]);
   }
 
+  // The + beside “Notes”. A note goes where the list on screen is; a notebook goes into the
+  // stack of whatever is selected, so with the Inbox selected there is nowhere to put one.
+  newMenu(at) {
+    const a = this.actions;
+    const c = this.store.ui.container ?? '';
+    const stack = c.split('/')[0];
+    showMenu(at, [
+      { label: 'New note', icon: 'square-pen', onSelect: () => a.createNote(c) },
+      { label: stack ? `New notebook in ${stack}…` : 'New notebook…', icon: 'book-plus', disabled: !stack, onSelect: () => a.createFolder(stack) },
+      { label: 'New stack…', icon: 'layers', onSelect: () => a.createFolder('') },
+    ]);
+  }
+
   // ---- sidebar ------------------------------------------------------------------------
 
   sideNoteRow(note, kind) {
@@ -361,7 +374,7 @@ export class QuietPanesView extends ItemView {
           if (fav.open) body.append(...(favourites.length ? favourites.map((n) => this.sideNoteRow(n, 'favourite')) : [h('p', { class: 'side-empty' }, 'Keep reference notes close.')]));
         }
         body.append(h('div', { class: 'side-heading' }, h('h2', null, 'Notes'),
-          opt.showNewStack ? iconButton('plus', 'New stack', { class: 'icon-button is-small', onClick: () => this.actions.createFolder(''), dataset: { key: 'new-stack' } }) : null));
+          opt.showNewStack ? iconButton('plus', 'New note, notebook or stack', { class: 'icon-button is-small', 'aria-haspopup': 'menu', onClick: (e) => this.newMenu(e.currentTarget), dataset: { key: 'new' } }) : null));
         body.append(this.containerRow({ path: '', label: 'Inbox', count: store.tree.inbox, iconName: 'inbox' }));
         const renderFolder = (folder, level) => {
           const open = expanded.has(folder.path);
