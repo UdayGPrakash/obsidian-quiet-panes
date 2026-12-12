@@ -64,6 +64,11 @@ Click **Interviews** to narrow the list. A note from deeper down shows its locat
 Empty folders are visible. Folders in **Hidden folders** and their contents stay out
 of the navigator and folder lists. **Inbox** still shows only the notes at the vault root.
 
+Use **+** beside **Notebooks** to create a notebook inside the selected stack or
+alongside the selected notebook. From **Inbox**, select a stack or notebook first
+to enable that option. A new stack always goes at the vault root. To create a
+note, use the compose button above the note list.
+
 ## A day with it
 
 1. **Open Today.** The daily note is the top row of the sidebar. Write the plan there.

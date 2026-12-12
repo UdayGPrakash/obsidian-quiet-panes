@@ -175,16 +175,16 @@ export class QuietPanesView extends ItemView {
     ]);
   }
 
-  // The + beside “Notes”. A note goes where the list on screen is; a notebook goes into the
-  // stack of whatever is selected, so with the Inbox selected there is nowhere to put one.
+  // A notebook joins the selected stack or sits beside the selected notebook.
+  // A stack is always a top-level folder, regardless of the selection.
   newMenu(at) {
     const a = this.actions;
     const c = this.store.ui.container ?? '';
-    const stack = c.split('/')[0];
+    const slash = c.lastIndexOf('/');
+    const parent = slash < 0 ? c : c.slice(0, slash);
     showMenu(at, [
-      { label: 'New note', icon: 'square-pen', onSelect: () => a.createNote(c) },
-      { label: stack ? `New notebook in ${stack}…` : 'New notebook…', icon: 'book-plus', disabled: !stack, onSelect: () => a.createFolder(stack) },
-      { label: 'New stack…', icon: 'layers', onSelect: () => a.createFolder('') },
+      { label: parent ? `New notebook in ${parent}…` : 'New notebook (select a stack or notebook first)', icon: 'book-plus', disabled: !parent, onSelect: () => a.createFolder(parent, { asNotebook: true }) },
+      { label: 'New stack at vault root…', icon: 'layers', onSelect: () => a.createFolder('') },
     ]);
   }
 
@@ -373,8 +373,8 @@ export class QuietPanesView extends ItemView {
           body.append(fav.heading);
           if (fav.open) body.append(...(favourites.length ? favourites.map((n) => this.sideNoteRow(n, 'favourite')) : [h('p', { class: 'side-empty' }, 'Keep reference notes close.')]));
         }
-        body.append(h('div', { class: 'side-heading' }, h('h2', null, 'Notes'),
-          opt.showNewStack ? iconButton('plus', 'New note, notebook or stack', { class: 'icon-button is-small', 'aria-haspopup': 'menu', onClick: (e) => this.newMenu(e.currentTarget), dataset: { key: 'new' } }) : null));
+        body.append(h('div', { class: 'side-heading' }, h('h2', null, 'Notebooks'),
+          opt.showNewStack ? iconButton('plus', 'New notebook or stack', { class: 'icon-button is-small', 'aria-haspopup': 'menu', onClick: (e) => this.newMenu(e.currentTarget), dataset: { key: 'new' } }) : null));
         body.append(this.containerRow({ path: '', label: 'Inbox', count: store.tree.inbox, iconName: 'inbox' }));
         const renderFolder = (folder, level) => {
           const open = expanded.has(folder.path);
