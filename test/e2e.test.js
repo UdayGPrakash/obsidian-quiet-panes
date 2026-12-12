@@ -439,8 +439,9 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   });
 
   await t.test('stacks and notebooks can be created, given an icon, renamed and deleted', async () => {
+    await selectContainer('');
     await page.click('.qp-nav [data-key="new"]');
-    await menuItem('New stack…').click();
+    await menuItem('New stack at vault root…').click();
     await fill('Trials', 'Create');
     await waitFor(() => exists('Trials'));
     const stack = page.locator('.side-container[data-container="Trials"]');
@@ -495,28 +496,48 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await waitFor(() => plugin((p) => !Object.keys(p.settings.notebookIcons).some((k) => k.startsWith('Trials'))));
   });
 
-  await t.test('the + beside Notes makes a note or a notebook where the selection is', async () => {
-    await selectContainer('');
-    await page.click('.qp-nav [data-key="new"]');
-    await waitFor(() => menuItem('New notebook…').count());
-    assert.match(await menuItem('New notebook…').getAttribute('class'), /is-disabled/);
-    await page.keyboard.press('Escape');
+  await t.test('the Notebooks + creates notebooks and stacks, never notes', async () => {
+    const plus = page.locator('.qp-nav [data-key="new"]');
+    const menuItems = page.locator('.menu .menu-item');
+    const newStack = menuItem('New stack at vault root…');
+    const before = await hashes(vault);
+    for (const [selected, parent, notebook] of [
+      ['', '', ''],
+      ['Projects', 'Projects', 'From Projects'],
+      ['Projects/Workbook', 'Projects', 'Beside Workbook'],
+      ['Projects/Workbook/Archive', 'Projects/Workbook', 'Beside Archive'],
+    ]) {
+      await selectContainer(selected);
+      assert.match(await plus.locator('..').textContent(), /Notebooks/);
+      await plus.click();
+      await newStack.waitFor();
+      assert.equal(await menuItems.count(), 2);
+      assert.equal((await menuItems.allTextContents()).some((label) => /^New note(?:$| |…)/.test(label)), false);
+      if (!selected) {
+        const unavailable = menuItem('New notebook (select a stack or notebook first)');
+        assert.match(await unavailable.getAttribute('class'), /is-disabled/);
+        await page.keyboard.press('Escape');
+        continue;
+      }
+      if (selected.endsWith('/Archive')) await shot('notebooks-create-menu');
+      await menuItem(`New notebook in ${parent}…`).click();
+      await page.getByText(`New notebook in ${parent}`, { exact: true }).waitFor();
+      await fill(notebook, 'Create');
+      await waitFor(() => exists(`${parent}/${notebook}`));
+      if (selected !== parent) assert.equal(await exists(`${selected}/${notebook}`), false);
 
-    await selectContainer('Projects/Workbook');
-    await page.click('.qp-nav [data-key="new"]');
-    await menuItem('New notebook in Projects…').click();
-    await fill('From the plus', 'Create');
-    await waitFor(() => exists('Projects/From the plus'));
-
-    await selectContainer('Projects/Workbook');
-    await page.click('.qp-nav [data-key="new"]');
-    await menuItem('New note').click();
-    await waitFor(() => exists('Projects/Workbook/Untitled.md'));
-    await page.keyboard.press('Escape');
-    await plugin(async (p) => {
-      for (const path of ['Projects/Workbook/Untitled.md', 'Projects/From the plus']) await p.app.vault.delete(p.app.vault.getAbstractFileByPath(path), true);
-    });
-    await waitFor(async () => !(await exists('Projects/From the plus')));
+      await selectContainer(selected);
+      await plus.click();
+      await newStack.click();
+      const stack = `Stack from ${selected.replaceAll('/', ' ')}`;
+      await fill(stack, 'Create');
+      await waitFor(() => exists(stack));
+      assert.equal(await exists(`${selected}/${stack}`), false);
+      await plugin(async (p, paths) => {
+        for (const path of paths) await p.app.vault.delete(p.app.vault.getAbstractFileByPath(path), true);
+      }, [`${parent}/${notebook}`, stack]);
+    }
+    assert.deepEqual(await hashes(vault), before);
   });
 
   await t.test('Today opens the daily note, with arrows to the days around it', async () => {

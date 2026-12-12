@@ -180,9 +180,10 @@ export class Actions {
 
   // ---- stacks and notebooks -----------------------------------------------------------
 
-  async createFolder(parent) {
-    const kind = !parent ? 'stack' : parent.includes('/') ? 'subfolder' : 'notebook';
-    const name = await promptModal(this.app, { title: parent ? `New ${kind} in ${basename(parent)}` : 'New stack', label: 'Name', confirm: 'Create', validate: validateName, hint: parent ? '' : 'A stack is a top-level folder in your vault.' });
+  async createFolder(parent, { asNotebook = false } = {}) {
+    const kind = asNotebook ? 'notebook' : !parent ? 'stack' : parent.includes('/') ? 'subfolder' : 'notebook';
+    const title = parent ? `New ${kind} in ${asNotebook ? parent : basename(parent)}` : 'New stack';
+    const name = await promptModal(this.app, { title, label: 'Name', confirm: 'Create', validate: validateName, hint: parent ? '' : 'A stack is a top-level folder in your vault.' });
     if (!name) return;
     const path = join(parent, name);
     if (this.app.vault.getAbstractFileByPath(path)) return new Notice(`There is already a folder called “${name}” here.`);
