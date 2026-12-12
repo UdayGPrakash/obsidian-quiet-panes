@@ -3,6 +3,12 @@
 Notable changes to Quiet Panes. Written by `npm run release` from the commit history;
 versions follow [semantic versioning](https://semver.org).
 
+## 0.5.0 - 2026-12-12
+
+### Added
+
+- The **Notebooks** sidebar adds notebooks and stacks from one + menu. It shows where each will be created. To add a note, use the separate compose button (#6, #7).
+
 ## 0.4.0 - 2026-12-10
 
 ### Added
