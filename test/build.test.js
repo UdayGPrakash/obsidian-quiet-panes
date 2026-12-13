@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'acorn';
 import { build } from 'esbuild';
+import { analyze } from 'eslint-scope';
 import { buildPlugin } from '../scripts/build.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -51,17 +52,23 @@ function calleeName(node) {
   }
 }
 
-function assertNoNetwork(code) {
-  const pending = [parse(code, { ecmaVersion: 'latest', locations: true })];
+function* syntaxNodes(tree) {
+  const pending = [tree];
   while (pending.length) {
     const node = pending.pop();
-    if (node.type === 'CallExpression' || node.type === 'NewExpression') {
-      const name = calleeName(node.callee);
-      assert.ok(!networkCalls.has(name), `Unexpected network call to ${name} at line ${node.loc.start.line}`);
-    }
+    yield node;
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) pending.push(...value.filter((child) => child?.type));
       else if (value?.type) pending.push(value);
+    }
+  }
+}
+
+function assertNoNetwork(code) {
+  for (const node of syntaxNodes(parse(code, { ecmaVersion: 'latest', locations: true }))) {
+    if (node.type === 'CallExpression' || node.type === 'NewExpression') {
+      const name = calleeName(node.callee);
+      assert.ok(!networkCalls.has(name), `Unexpected network call to ${name} at line ${node.loc.start.line}`);
     }
   }
 }
@@ -95,6 +102,70 @@ for (const api of ['request', 'requestUrl']) {
   });
 }
 
+const domHelper = path.join(root, 'src', 'lib', 'dom.js');
+
+function assertNoInlineDOMStyle(code, file) {
+  const tree = parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true, ranges: true });
+  const { scopes } = analyze(tree, { ecmaVersion: 2024, sourceType: 'module' });
+  const bindings = new Map(scopes.flatMap((scope) =>
+    scope.references.map((ref) => [ref.identifier, ref.resolved?.defs[0]])));
+  const localHelper = file === domHelper && tree.body.find((node) =>
+    node.type === 'ExportNamedDeclaration' && node.declaration?.type === 'FunctionDeclaration' &&
+    node.declaration.id.name === 'h')?.declaration;
+
+  const isImport = (def, specifier) => {
+    const from = def?.parent?.source?.value;
+    return def?.type === 'ImportBinding' && def.node.type === specifier &&
+      /^\.\.?\//.test(from) && path.resolve(path.dirname(file), from) === domHelper;
+  };
+  const isDomHelper = (callee) => {
+    if (callee.type === 'Identifier') {
+      const def = bindings.get(callee);
+      return (localHelper && def?.node === localHelper) ||
+        (isImport(def, 'ImportSpecifier') && (def.node.imported.name ?? def.node.imported.value) === 'h');
+    }
+    return callee.type === 'MemberExpression' && calleeName(callee) === 'h' &&
+      isImport(bindings.get(callee.object), 'ImportNamespaceSpecifier');
+  };
+
+  for (const node of syntaxNodes(tree)) {
+    if (node.type !== 'CallExpression' || !isDomHelper(node.callee)) continue;
+    const props = node.arguments[1];
+    if (props?.type !== 'ObjectExpression') continue;
+    for (const prop of props.properties) {
+      if (prop.type !== 'Property') continue;
+      const key = prop.key.type === 'Literal' ? prop.key.value : !prop.computed && prop.key.name;
+      assert.notEqual(key, 'style', `${path.relative(root, file)}:${prop.loc.start.line}: use a CSS class instead of an inline style`);
+    }
+  }
+}
+
+test('rejects style on literal props passed to the Quiet Panes DOM helper', () => {
+  const file = path.join(root, 'src', 'dialogs.js');
+  for (const code of [
+    `import { h } from './lib/dom.js'; h('div', { style: 'color: red' });`,
+    `import { h as element } from './lib/dom.js'; element('div', { ['style']: 'color: red' });`,
+    `import * as dom from './lib/dom.js'; dom.h?.('div', { "style": 'color: red' });`,
+  ]) {
+    assert.throws(() => assertNoInlineDOMStyle(code, file), /inline style/i);
+  }
+});
+
+test('only checks style props on the real helper, not unrelated h names or data', () => {
+  const file = path.join(root, 'src', 'dialogs.js');
+  assert.throws(() => assertNoInlineDOMStyle(
+    `export function h() {} h('div', { style: 'color: red' });`, domHelper,
+  ), /inline style/i);
+  assert.doesNotThrow(() => assertNoInlineDOMStyle(`
+    import { h as element } from './lib/dom.js';
+    import { h } from './other.js';
+    h('data', { style: 'other' });
+    function item(element) { element('data', { style: 'shadowed' }); }
+    element('div', { class: 'qp-test', dataset: { style: 'data' } });
+    const descriptor = { style: 'other' };
+  `, file));
+});
+
 test('the bundle follows Obsidian’s plugin rules', async () => {
   const main = await fs.readFile(path.join(root, 'dist/main.js'), 'utf8');
   assert.match(main, /require\(["']obsidian["']\)/);
@@ -108,7 +179,9 @@ test('the bundle follows Obsidian’s plugin rules', async () => {
   assert.doesNotMatch(main, /\.style\s*(?:=|\[)|\.setAttribute\(\s*['"]style['"]/);
   for (const f of await fs.readdir(path.join(root, 'src'), { recursive: true })) {
     if (!f.endsWith('.js')) continue;
-    const src = await fs.readFile(path.join(root, 'src', f), 'utf8');
+    const file = path.join(root, 'src', f);
+    const src = await fs.readFile(file, 'utf8');
+    assertNoInlineDOMStyle(src, file);
     if (path.normalize(f) !== path.join('lib', 'dom.js')) {
       assert.doesNotMatch(src, /\.createElement(?:NS)?\s*\(/, `${f}: use h() from lib/dom.js`);
     }
