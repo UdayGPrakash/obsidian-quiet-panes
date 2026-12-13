@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { parse } from 'acorn';
+import { build } from 'esbuild';
 import { buildPlugin } from '../scripts/build.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -28,16 +30,81 @@ test('runtime packages are supplied by Obsidian, not npm', async () => {
   }
 });
 
+const networkCalls = new Set([
+  'requestUrl', 'request', 'WebSocket', 'EventSource', 'sendBeacon', 'WebTransport', 'fetch', 'XMLHttpRequest',
+]);
+
+function calleeName(node) {
+  switch (node.type) {
+    case 'Identifier':
+      return node.name;
+    case 'MemberExpression':
+      if (!node.computed) return node.property.name;
+      return node.property.type === 'Literal' ? node.property.value : undefined;
+    case 'SequenceExpression':
+      // esbuild detaches host methods, e.g. (0, import_obsidian.requestUrl)(...).
+      return calleeName(node.expressions.at(-1));
+    case 'ChainExpression':
+      return calleeName(node.expression);
+    default:
+      return undefined;
+  }
+}
+
+function assertNoNetwork(code) {
+  const pending = [parse(code, { ecmaVersion: 'latest', locations: true })];
+  while (pending.length) {
+    const node = pending.pop();
+    if (node.type === 'CallExpression' || node.type === 'NewExpression') {
+      const name = calleeName(node.callee);
+      assert.ok(!networkCalls.has(name), `Unexpected network call to ${name} at line ${node.loc.start.line}`);
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) pending.push(...value.filter((child) => child?.type));
+      else if (value?.type) pending.push(value);
+    }
+  }
+}
+
+test('matches network syntax without interpreting comments or string contents', () => {
+  assert.doesNotThrow(() => assertNoNetwork(`
+    // requestUrl('not called');
+    const text = "fetch('not called'); new XMLHttpRequest()";
+    const template = \`request('still text')\`;
+  `));
+  for (const code of [
+    'globalThis["fetch"]("https://example.invalid")',
+    'navigator?.sendBeacon?.("https://example.invalid")',
+    'new WebSocket("wss://example.invalid")',
+    'new XMLHttpRequest()',
+    '\`\${request("https://example.invalid")}\`',
+  ]) {
+    assert.throws(() => assertNoNetwork(code), /network call/i);
+  }
+});
+
+for (const api of ['request', 'requestUrl']) {
+  test(`rejects an esbuild-transformed Obsidian ${api} call`, async () => {
+    const { outputFiles } = await build({
+      stdin: { contents: `import { ${api} as hostRequest } from "obsidian"; hostRequest("https://example.invalid");` },
+      bundle: true, external: ['obsidian'], platform: 'browser', format: 'cjs', write: false,
+    });
+    const code = outputFiles[0].text;
+    assert.ok(code.includes(`(0, import_obsidian.${api})(`), code);
+    assert.throws(() => assertNoNetwork(code), /network call/i);
+  });
+}
+
 test('the bundle follows Obsidian’s plugin rules', async () => {
   const main = await fs.readFile(path.join(root, 'dist/main.js'), 'utf8');
   assert.match(main, /require\(["']obsidian["']\)/);
   // CodeMirror must be Obsidian's own copy, never a second one inside the bundle.
   assert.match(main, /require\(["']@codemirror\/state["']\)/);
   assert.ok(main.length < 400_000, `main.js is ${main.length} bytes`);
-  for (const banned of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'eval(', 'new Function', 'fetch(', 'XMLHttpRequest', 'detachLeavesOfType', '.style.']) {
+  for (const banned of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'eval(', 'new Function', 'detachLeavesOfType', '.style.']) {
     assert.ok(!main.includes(banned), `main.js contains ${banned}`);
   }
-  assert.doesNotMatch(main, /\b(?:requestUrl|request|WebSocket|EventSource|sendBeacon|WebTransport|fetch)\s*(?:\?\.)?\(/);
+  assertNoNetwork(main);
   assert.doesNotMatch(main, /\.style\s*(?:=|\[)|\.setAttribute\(\s*['"]style['"]/);
   for (const f of await fs.readdir(path.join(root, 'src'), { recursive: true })) {
     if (!f.endsWith('.js')) continue;
