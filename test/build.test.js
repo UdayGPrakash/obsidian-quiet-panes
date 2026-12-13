@@ -104,8 +104,10 @@ for (const api of ['request', 'requestUrl']) {
 
 const domHelper = path.join(root, 'src', 'lib', 'dom.js');
 
-function assertNoInlineDOMStyle(code, file) {
-  const tree = parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true, ranges: true });
+const parseSource = (code) =>
+  parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true, ranges: true });
+
+function assertNoInlineDOMStyle(tree, file) {
   const { scopes } = analyze(tree, { ecmaVersion: 2024, sourceType: 'module' });
   const bindings = new Map(scopes.flatMap((scope) =>
     scope.references.map((ref) => [ref.identifier, ref.resolved?.defs[0]])));
@@ -147,23 +149,58 @@ test('rejects style on literal props passed to the Quiet Panes DOM helper', () =
     `import { h as element } from './lib/dom.js'; element('div', { ['style']: 'color: red' });`,
     `import * as dom from './lib/dom.js'; dom.h?.('div', { "style": 'color: red' });`,
   ]) {
-    assert.throws(() => assertNoInlineDOMStyle(code, file), /inline style/i);
+    assert.throws(() => assertNoInlineDOMStyle(parseSource(code), file), /inline style/i);
   }
 });
 
 test('only checks style props on the real helper, not unrelated h names or data', () => {
   const file = path.join(root, 'src', 'dialogs.js');
   assert.throws(() => assertNoInlineDOMStyle(
-    `export function h() {} h('div', { style: 'color: red' });`, domHelper,
+    parseSource(`export function h() {} h('div', { style: 'color: red' });`), domHelper,
   ), /inline style/i);
-  assert.doesNotThrow(() => assertNoInlineDOMStyle(`
+  assert.doesNotThrow(() => assertNoInlineDOMStyle(parseSource(`
     import { h as element } from './lib/dom.js';
     import { h } from './other.js';
     h('data', { style: 'other' });
     function item(element) { element('data', { style: 'shadowed' }); }
     element('div', { class: 'qp-test', dataset: { style: 'data' } });
     const descriptor = { style: 'other' };
-  `, file));
+  `), file));
+});
+
+const rawDOMMethods = new Set(['createElement', 'createElementNS']);
+
+function assertNoRawDOMCreation(tree, file) {
+  if (file === domHelper) return;
+  for (const node of syntaxNodes(tree)) {
+    if (node.type !== 'CallExpression') continue;
+    // Parenthesized syntax is normalized by the parser; use the final callee
+    // of a comma expression if a method was detached before being called.
+    let callee = node.callee;
+    while (callee.type === 'SequenceExpression' || callee.type === 'ChainExpression') {
+      callee = callee.type === 'SequenceExpression' ? callee.expressions.at(-1) : callee.expression;
+    }
+    if (callee.type !== 'MemberExpression' || !rawDOMMethods.has(calleeName(callee))) continue;
+    assert.fail(`${path.relative(root, file)}:${node.loc.start.line}: use h() from lib/dom.js`);
+  }
+}
+
+test('raw DOM creation rejects actual calls, not examples in comments or strings', () => {
+  const file = path.join(root, 'src', 'dialogs.js');
+  assert.doesNotThrow(() => assertNoRawDOMCreation(parseSource(`
+    // Prefer h() over document.createElement('div').
+    const help = "Don't use document.createElement('div') here";
+  `), file));
+  for (const code of [
+    `document.createElement('div');`,
+    `document.createElementNS('ns', 'path');`,
+    `document['createElement']('div');`,
+    `document?.createElement?.('div');`,
+    `(0, document.createElement)('div');`,
+  ]) {
+    assert.throws(() => assertNoRawDOMCreation(parseSource(code), file), /use h\(\)/);
+  }
+  assert.doesNotThrow(() => assertNoRawDOMCreation(parseSource(`document.createElement('div');`), domHelper));
 });
 
 test('the bundle follows Obsidian’s plugin rules', async () => {
@@ -181,10 +218,9 @@ test('the bundle follows Obsidian’s plugin rules', async () => {
     if (!f.endsWith('.js')) continue;
     const file = path.join(root, 'src', f);
     const src = await fs.readFile(file, 'utf8');
-    assertNoInlineDOMStyle(src, file);
-    if (path.normalize(f) !== path.join('lib', 'dom.js')) {
-      assert.doesNotMatch(src, /\.createElement(?:NS)?\s*\(/, `${f}: use h() from lib/dom.js`);
-    }
+    const tree = parseSource(src);
+    assertNoInlineDOMStyle(tree, file);
+    assertNoRawDOMCreation(tree, file);
     assert.ok(!/hotkeys\s*:/.test(src), `${f} sets a default hotkey`);
   }
 });
