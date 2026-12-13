@@ -36,7 +36,8 @@ export async function buildPlugin() {
   await fs.mkdir(out, { recursive: true });
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'manifest.json'), 'utf8'));
 
-  await build({
+  const { metafile } = await build({
+    metafile: true,
     entryPoints: [path.join(root, 'src/main.js')],
     bundle: true,
     format: 'cjs',
@@ -49,6 +50,19 @@ export async function buildPlugin() {
     logLevel: 'warning',
     banner: { js: `/* Quiet Panes for Obsidian ${manifest.version}. Built from the sources in src/. */` },
   });
+
+  // Only host APIs may be external, and no package code may be bundled.
+  for (const input of Object.keys(metafile.inputs)) {
+    const rel = path.relative(path.join(root, 'src'), path.resolve(input));
+    if (rel.split(path.sep).some((part) => part === '..' || part === 'node_modules') || path.isAbsolute(rel)) {
+      throw new Error(`Unexpected plugin source: ${input}`);
+    }
+  }
+  for (const output of Object.values(metafile.outputs)) {
+    for (const dep of output.imports) {
+      if (dep.external && !external.includes(dep.path)) throw new Error(`Unexpected host module: ${dep.path}`);
+    }
+  }
 
   // The pane styles are written flat and nested under .quiet-panes here, so none of them
   // can reach Obsidian's own interface.

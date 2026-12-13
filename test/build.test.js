@@ -21,6 +21,13 @@ test('the release is three files that Obsidian can install and update', async ()
   assert.ok(manifest.description.length <= 250 && manifest.description.endsWith('.'));
 });
 
+test('runtime packages are supplied by Obsidian, not npm', async () => {
+  const pkg = await json('package.json');
+  for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies', 'bundleDependencies']) {
+    assert.deepEqual(Object.keys(pkg[field] ?? {}), [], field);
+  }
+});
+
 test('the bundle follows Obsidian’s plugin rules', async () => {
   const main = await fs.readFile(path.join(root, 'dist/main.js'), 'utf8');
   assert.match(main, /require\(["']obsidian["']\)/);
@@ -30,9 +37,14 @@ test('the bundle follows Obsidian’s plugin rules', async () => {
   for (const banned of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'eval(', 'new Function', 'fetch(', 'XMLHttpRequest', 'detachLeavesOfType', '.style.']) {
     assert.ok(!main.includes(banned), `main.js contains ${banned}`);
   }
+  assert.doesNotMatch(main, /\b(?:requestUrl|request|WebSocket|EventSource|sendBeacon|WebTransport|fetch)\s*(?:\?\.)?\(/);
+  assert.doesNotMatch(main, /\.style\s*(?:=|\[)|\.setAttribute\(\s*['"]style['"]/);
   for (const f of await fs.readdir(path.join(root, 'src'), { recursive: true })) {
     if (!f.endsWith('.js')) continue;
     const src = await fs.readFile(path.join(root, 'src', f), 'utf8');
+    if (path.normalize(f) !== path.join('lib', 'dom.js')) {
+      assert.doesNotMatch(src, /\.createElement(?:NS)?\s*\(/, `${f}: use h() from lib/dom.js`);
+    }
     assert.ok(!/hotkeys\s*:/.test(src), `${f} sets a default hotkey`);
   }
 });
