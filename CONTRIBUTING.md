@@ -5,6 +5,12 @@
     npm install     # also points git at .githooks, which checks commit messages
     npm run dev     # builds and installs into a generated test vault at .dev/vault
     npm test        # unit tests, then a real Obsidian if it is installed
+    npm run verify:creation  # require Obsidian and exercise the Notebooks + menu
+
+The focused check opens a generated vault in a temporary profile. Set `OBSIDIAN_BIN` if the
+desktop executable is not at the default macOS path. It fails if skipped and prints the
+path to a fresh `creation.json` beside a menu screenshot under `.dev/`. The receipt records
+the tested files, destinations and unchanged vault inventory. It is not a full-suite run.
 
 ## Commits
 
