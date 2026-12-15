@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { parse } from 'acorn';
 import { build } from 'esbuild';
@@ -23,6 +24,21 @@ test('the release is three files that Obsidian can install and update', async ()
   assert.ok(!/obsidian/i.test(manifest.id) && !/plugin$/i.test(manifest.id));
   assert.ok(manifest.description.length <= 250 && manifest.description.endsWith('.'));
 });
+
+for (const [condition, options, expected] of [
+  ['missing host', '', /Obsidian is required/],
+  ['no matching tests', '--test-name-pattern=never-match-this-test', /No complete creation proof/],
+]) {
+  test(`required creation proof fails with ${condition}`, () => {
+    const result = spawnSync(process.execPath, ['scripts/verify-creation.js'], {
+      cwd: root,
+      env: { ...process.env, NODE_OPTIONS: options, OBSIDIAN_BIN: path.join(root, 'missing-obsidian') },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout + result.stderr, expected);
+  });
+}
 
 test('runtime packages are supplied by Obsidian, not npm', async () => {
   const pkg = await json('package.json');

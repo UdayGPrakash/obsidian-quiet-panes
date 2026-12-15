@@ -19,6 +19,7 @@ import { buildPlugin } from '../scripts/build.js';
 
 const REPO = 'UdayGPrakash/obsidian-quiet-panes';
 const OBSIDIAN = process.env.OBSIDIAN_BIN || '/Applications/Obsidian.app/Contents/MacOS/Obsidian';
+const proofDir = process.env.QUIET_PANES_CREATION_DIR;
 const installed = await fs.stat(OBSIDIAN).then(() => true, () => false);
 const root = path.resolve(import.meta.dirname, '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -50,13 +51,16 @@ async function hashes(dir, rel = '') {
   for (const e of await fs.readdir(path.join(dir, rel), { withFileTypes: true })) {
     const p = path.join(rel, e.name);
     if (e.name === '.obsidian') continue;
-    if (e.isDirectory()) Object.assign(out, await hashes(dir, p));
-    else out[p] = createHash('sha256').update(await fs.readFile(path.join(dir, p))).digest('hex');
+    if (e.isDirectory()) {
+      out[p + '/'] = null; // Include empty folders, not just the files under them.
+      Object.assign(out, await hashes(dir, p));
+    } else out[p] = createHash('sha256').update(await fs.readFile(path.join(dir, p))).digest('hex');
   }
   return out;
 }
 
-test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed', timeout: 300_000 }, async (t) => {
+test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is not installed', timeout: 300_000 }, async (t) => {
+  assert.ok(installed, 'Obsidian is required. Set OBSIDIAN_BIN to the desktop executable.');
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'obsidian-quiet-panes-'));
   const vault = path.join(tmp, 'Fixture');
   const profile = path.join(tmp, 'profile');
@@ -74,6 +78,7 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   } else {
     for (const f of ['main.js', 'manifest.json', 'styles.css']) await fs.copyFile(path.join(root, 'dist', f), path.join(dir, f));
   }
+  const installedHashes = proofDir && await hashes(dir);
   await fs.writeFile(path.join(vault, '.obsidian', 'community-plugins.json'), JSON.stringify(['periodic-notes', manifest.id]));
   await fs.mkdir(profile, { recursive: true });
   // Obsidian's installer runs the newest app package it finds in its profile. Point
@@ -97,6 +102,8 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && /quiet.panes/i.test(m.text()) && errors.push(m.text()));
   await waitFor(() => page.evaluate(() => !!window.app?.workspace?.layoutReady));
+  const opened = await page.evaluate(() => app.vault.adapter.getBasePath());
+  assert.equal(await fs.realpath(opened), await fs.realpath(vault), 'Expected the generated test vault');
   // A new vault starts in restricted mode behind a trust prompt; accept it the way the
   // "Trust author and enable plugins" button does.
   await page.keyboard.press('Escape');
@@ -128,15 +135,46 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   };
   const read = (rel) => fs.readFile(path.join(vault, rel), 'utf8');
   const shot = async (name) => {
-    if (!process.env.QUIET_PANES_SHOTS) return;
-    await fs.mkdir(path.join(root, 'docs/screenshots'), { recursive: true });
-    await page.screenshot({ path: path.join(root, 'docs/screenshots', `${name}.png`) });
+    if (!proofDir && !process.env.QUIET_PANES_SHOTS) return;
+    const out = proofDir || path.join(root, 'docs/screenshots');
+    await fs.mkdir(out, { recursive: true });
+    await page.screenshot({ path: path.join(out, `${name}.png`) });
   };
   const openFromList = async (title) => {
     await page.click(`.qp-nav .note-row:has(.note-row-title:text-is("${title}"))`);
     await waitFor(() => page.evaluate((t) => app.workspace.getActiveFile()?.basename === t, title));
     await sleep(250);
   };
+
+  const exists = (rel) => fs.stat(path.join(vault, rel)).then(() => true, () => false);
+  const menuItem = (label) => page.locator('.menu .menu-item').filter({ hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
+  const selectContainer = async (c) => {
+    await page.click(`.side-container[data-container="${c}"]`);
+    await waitFor(() => plugin((p, c) => p.store.ui.container === c, c));
+  };
+  const row = (title) => page.locator(`.qp-nav .note-row:has(.note-row-title:text-is("${title}"))`);
+  const fill = async (value, button) => {
+    await page.waitForSelector('.modal .qp-dialog-input');
+    await page.fill('.modal .qp-dialog-input', value);
+    if (button) await page.click(`.modal button:text-is("${button}")`);
+    else await page.keyboard.press('Enter');
+  };
+
+  if (proofDir) {
+    await page.click('.qp-nav [data-key="welcome-close"]');
+    const { cases, inventory } = await checkCreation();
+    assert.deepEqual(errors, []);
+    const receipt = {
+      revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      release: release || null,
+      obsidian: version,
+      installedSha256: installedHashes,
+      cases,
+      unchangedInventory: inventory,
+    };
+    await fs.writeFile(path.join(proofDir, 'creation.json'), JSON.stringify(receipt, null, 2) + '\n');
+    return;
+  }
 
   await t.test('a first run shows the welcome card once, and every icon is drawn by Obsidian', async () => {
     await page.waitForSelector('.qp-nav .qp-welcome');
@@ -373,20 +411,6 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
   });
 
   // ---- everyday actions, driven through the interface ---------------------------------
-  const exists = (rel) => fs.stat(path.join(vault, rel)).then(() => true, () => false);
-  const menuItem = (label) => page.locator('.menu .menu-item').filter({ hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
-  const selectContainer = async (c) => {
-    await page.click(`.side-container[data-container="${c}"]`);
-    await waitFor(() => plugin((p, c) => p.store.ui.container === c, c));
-  };
-  const row = (title) => page.locator(`.qp-nav .note-row:has(.note-row-title:text-is("${title}"))`);
-  const fill = async (value, button) => {
-    await page.waitForSelector('.modal .qp-dialog-input');
-    await page.fill('.modal .qp-dialog-input', value);
-    if (button) await page.click(`.modal button:text-is("${button}")`);
-    else await page.keyboard.press('Enter');
-  };
-
   await t.test('the list works from the keyboard and opens notes in a new tab', async () => {
     await selectContainer('');
     await row('Backlog to check later').click();
@@ -496,7 +520,10 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
     await waitFor(() => plugin((p) => !Object.keys(p.settings.notebookIcons).some((k) => k.startsWith('Trials'))));
   });
 
-  await t.test('the Notebooks + creates notebooks and stacks, never notes', async () => {
+  await t.test('the Notebooks + creates notebooks and stacks, never notes', checkCreation);
+
+  async function checkCreation() {
+    const cases = [];
     const plus = page.locator('.qp-nav [data-key="new"]');
     const menuItems = page.locator('.menu .menu-item');
     const newStack = menuItem('New stack at vault root…');
@@ -517,6 +544,7 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
         const unavailable = menuItem('New notebook (select a stack or notebook first)');
         assert.match(await unavailable.getAttribute('class'), /is-disabled/);
         await page.keyboard.press('Escape');
+        cases.push({ selected, notebookDisabled: true });
         continue;
       }
       if (selected.endsWith('/Archive')) await shot('notebooks-create-menu');
@@ -533,12 +561,14 @@ test('Quiet Panes in Obsidian', { skip: !installed && 'Obsidian is not installed
       await fill(stack, 'Create');
       await waitFor(() => exists(stack));
       assert.equal(await exists(`${selected}/${stack}`), false);
+      cases.push({ selected, notebook: `${parent}/${notebook}`, stack });
       await plugin(async (p, paths) => {
         for (const path of paths) await p.app.vault.delete(p.app.vault.getAbstractFileByPath(path), true);
       }, [`${parent}/${notebook}`, stack]);
     }
     assert.deepEqual(await hashes(vault), before);
-  });
+    return { cases, inventory: before };
+  }
 
   await t.test('Today opens the daily note, with arrows to the days around it', async () => {
     const d = new Date();
