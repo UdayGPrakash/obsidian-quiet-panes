@@ -211,3 +211,58 @@ test('a preview leaves out a heading that only repeats the title', async () => {
   assert.equal(previewText('# Something else\n\nBody', 'Design notes', 220).startsWith('Something else'), true);
   assert.equal(previewText('Just text', 'Design notes', 4), 'Just');
 });
+
+test('one edit reads one note; ambiguous batches match a full rebuild', async (t) => {
+  const { fixture } = await import('./store-fixture.js');
+  const { store, settings, events, files, counts, add, vault } = fixture(120);
+  let flush;
+  globalThis.window = { clearTimeout() { flush = null; }, setTimeout(fn) { flush = fn; return 1; } };
+  t.after(() => { delete globalThis.window; });
+  function check(trigger, full = true) {
+    counts.reads = counts.scans = counts.notifications = 0;
+    trigger();
+    flush();
+    assert.equal(counts.notifications, 1);
+    assert.equal(counts.scans, Number(full));
+    assert.equal(counts.reads, full ? files.size : 1);
+    const snapshot = () => structuredClone([store.notes, store.byPath, store.tree, store.ui, store.notesIn('Areas'),
+      store.pinnedNotes(), store.favouriteNotes(), store.dailyNotes()]);
+    const actual = snapshot();
+    store.rebuild();
+    assert.deepEqual(actual, snapshot());
+  }
+  const [a, b] = files.values();
+  check(events.resolved);
+  b.stat.mtime = 999;
+  b.frontmatter = { pinned: 'True', favorite: true };
+  check(() => { events.modify(b); events.changed(b); events.resolved(); }, false);
+  b.frontmatter = {};
+  check(() => events.changed(b), false);
+  settings.hiddenFolders = ['Areas'];
+  check(() => events.modify(b));
+  b.frontmatter.pinned = true;
+  check(() => events.modify(b), false);
+  vault.getConfig = () => 'Projects';
+  check(() => events.changed(a));
+  check(() => { events.modify(a); events.changed(b); });
+  check(events.resolved);
+  check(() => events.changed({ path: 'unknown.md' }));
+  const c = add('New.md');
+  check(() => { events.create(c); events.modify(b); });
+  for (const next of ['Renamed.md', 'Projects/Renamed.md']) {
+    const old = c.path;
+    files.delete(old);
+    c.path = next;
+    c.basename = 'Renamed';
+    files.set(next, c);
+    settings.pinnedOrder = [old];
+    check(() => { events.changed(b); events.rename(c, old); events.resolved(); });
+    assert.deepEqual(settings.pinnedOrder, [next]);
+  }
+  files.delete(c.path);
+  check(() => { events.delete(c); events.changed(b); });
+  assert.deepEqual(settings.pinnedOrder, []);
+  events.modify(a);
+  store.stop();
+  assert.equal(flush, null);
+});

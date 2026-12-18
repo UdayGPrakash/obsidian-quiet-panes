@@ -27,6 +27,7 @@ export class Store {
     this.previews = new Map();
     this.subs = new Set();
     this.timer = null;
+    this.pendingEdit = null;
     this.previewQueue = new Set();
     this.previewBusy = false;
   }
@@ -72,38 +73,51 @@ export class Store {
     this.rebuild();
     this.loadPeriodic();
     const later = () => this.schedule();
+    const edit = (file) => this.schedule(file);
     plugin.registerEvent(app.vault.on('create', later));
     plugin.registerEvent(app.vault.on('delete', (file) => {
       this.deleted(file.path);
       later();
     }));
-    plugin.registerEvent(app.vault.on('modify', later));
+    plugin.registerEvent(app.vault.on('modify', edit));
     plugin.registerEvent(app.vault.on('rename', (file, oldPath) => {
       this.renamed(file, oldPath);
       later();
     }));
-    plugin.registerEvent(app.metadataCache.on('changed', later));
-    plugin.registerEvent(app.metadataCache.on('resolved', later));
+    plugin.registerEvent(app.metadataCache.on('changed', edit));
+    // Resolved follows indexing, including ordinary edits. Standalone resolution
+    // and the first cache load still refresh the full vault.
+    let resolved = false;
+    plugin.registerEvent(app.metadataCache.on('resolved', () => {
+      this.schedule(resolved ? this.pendingEdit : null);
+      resolved = true;
+    }));
     plugin.registerEvent(app.workspace.on('file-open', (file) => this.opened(file)));
     plugin.registerEvent(app.workspace.on('active-leaf-change', () => this.opened(app.workspace.getActiveFile())));
     this.ready = true;
     this.notify('tree', 'open');
   }
 
-  schedule() {
+  schedule(file = null) {
+    // Only a burst for one file qualifies. Structural events and mixed bursts
+    // force a rebuild even if a later metadata event names a single note.
+    this.pendingEdit = this.timer === null || this.pendingEdit === file ? file : null;
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {
-      this.rebuild();
+      const edit = this.pendingEdit;
+      this.timer = this.pendingEdit = null;
+      if (!this.refreshNote(edit)) this.rebuild();
       this.notify('tree');
     }, 80);
   }
 
   stop() {
     window.clearTimeout(this.timer);
+    this.timer = this.pendingEdit = null;
     this.subs.clear();
   }
 
-  hiddenTest() {
+  visibility() {
     // The attachments folder is an Obsidian setting with no public reader; when the internal
     // one is missing, only the folders listed in the plugin's own settings are hidden.
     let attachmentsFolder = '';
@@ -113,25 +127,39 @@ export class Store {
       attachmentsFolder = '';
     }
     if (typeof attachmentsFolder !== 'string' || attachmentsFolder === '/') attachmentsFolder = '';
-    return makeHiddenTest({ attachmentsFolder, hiddenFolders: this.plugin.settings.hiddenFolders });
+    return { attachmentsFolder, hiddenFolders: this.plugin.settings.hiddenFolders };
+  }
+
+  updateFields(note, file) {
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    note.title = file.basename;
+    note.mtime = file.stat.mtime;
+    note.pinned = isTrue(fm?.pinned);
+    note.favorite = isTrue(fm?.favorite);
+  }
+
+  refreshNote(file) {
+    if (!(file instanceof TFile)) return false;
+    const note = this.byPath.get(file.path);
+    if (!note || this.app.vault.getAbstractFileByPath(file.path) !== file) return false;
+    if (this.visibilityKey !== JSON.stringify(this.visibility())) return false;
+    // byPath and notes share this object. The tree and daily index depend on
+    // paths and visibility, neither of which changed.
+    this.updateFields(note, file);
+    return true;
   }
 
   rebuild() {
-    const { vault, metadataCache } = this.app;
-    const isHidden = this.hiddenTest();
+    const { vault } = this.app;
+    const visibility = this.visibility();
+    this.visibilityKey = JSON.stringify(visibility);
+    const isHidden = makeHiddenTest(visibility);
     const notes = [];
     for (const file of vault.getMarkdownFiles()) {
-      const fm = metadataCache.getFileCache(file)?.frontmatter;
       const container = containerOf(file.path);
-      notes.push({
-        path: file.path,
-        title: file.basename,
-        mtime: file.stat.mtime,
-        container,
-        hidden: isHidden(container),
-        pinned: isTrue(fm?.pinned),
-        favorite: isTrue(fm?.favorite),
-      });
+      const note = { path: file.path, container, hidden: isHidden(container) };
+      this.updateFields(note, file);
+      notes.push(note);
     }
     const dirs = [];
     for (const f of vault.getAllLoadedFiles()) {
