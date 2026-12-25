@@ -190,6 +190,16 @@ test('settings survive a hand-edited or older data.json', () => {
   assert.ok(Object.values(DEFAULT_SETTINGS).filter((v) => typeof v === 'boolean').length >= 24);
 });
 
+test('retired folder chips remain inert in old settings without changing daily navigation', () => {
+  assert.equal(Object.hasOwn(DEFAULT_SETTINGS, 'chips'), false);
+  const legacy = normaliseSettings({ chips: false, notebookIcons: { 'Areas/Meetings': 'people' } });
+  assert.equal(legacy.chips, false);
+  assert.equal(legacy.dailyNav, true);
+  assert.deepEqual(legacy.notebookIcons, { 'Areas/Meetings': 'people' });
+  assert.equal(normaliseSettings({ chips: true, dailyNav: false }).dailyNav, false);
+  assert.equal(normaliseSettings({ chips: false, dailyNav: 'yes' }).dailyNav, true);
+});
+
 test('default folder glyphs change without changing custom icon IDs', () => {
   assert.deepEqual(ICONS.stack, ['folder-tree', 'folder']);
   assert.deepEqual(ICONS.notebook, ['folder']);

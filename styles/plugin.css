@@ -132,9 +132,8 @@ body.qp-skin .workspace-tab-header.is-active { color: var(--qp-text); }
 .is-mobile .quiet-panes .note-row-title { font-size: 15px; }
 
 /* ---- Additions to the note view ---------------------------------------------------- */
-.quiet-panes.qp-where { margin: 0 0 18px; user-select: none; -webkit-user-select: none; }
-.quiet-panes.qp-where .note-chips { margin-top: 0; }
-.markdown-preview-view .quiet-panes.qp-where { margin-top: -6px; }
+.quiet-panes.qp-daily-nav { margin: 0 0 18px; user-select: none; -webkit-user-select: none; }
+.markdown-preview-view .quiet-panes.qp-daily-nav { margin-top: -6px; }
 .quiet-panes.qp-format { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 5; pointer-events: none; }
 /* Sits above Obsidian's status bar, which shares the bottom edge of the window. */
 .quiet-panes.qp-format .format-bar { bottom: 36px; pointer-events: auto; box-shadow: 0 0 0 1px var(--border), var(--shadow); background: color-mix(in srgb, var(--editor-bg) 86%, transparent); }

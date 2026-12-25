@@ -142,7 +142,7 @@ try {
     const title = row.querySelector('.note-row-title').textContent;
     const t = performance.now();
     row.click();
-    while (app.workspace.getActiveFile()?.basename !== title || !document.querySelector('.workspace-leaf.mod-active .qp-where')) await new Promise((r) => setTimeout(r, 2));
+    while (app.workspace.getActiveFile()?.basename !== title || !document.querySelector('.workspace-leaf.mod-active .markdown-source-view .cm-content, .workspace-leaf.mod-active .markdown-preview-view')) await new Promise((r) => setTimeout(r, 2));
     return performance.now() - t;
   });
   // Typing: the longest the page was blocked while 300 characters went in and Obsidian saved.
@@ -162,7 +162,7 @@ try {
       };
       const view = app.workspace.getLeavesOfType('quiet-panes-navigator')[0].view;
       wrap(p.store, 'rebuild', 'rebuild'); wrap(p.store, 'notify', 'notify'); wrap(view, 'render', 'render'); wrap(view, 'renderList', 'list'); wrap(view, 'renderSide', 'side');
-      for (const k of Object.keys(p)) if (p[k]?.refresh && p[k]?.decorate) { wrap(p[k], 'refresh', 'chrome'); wrap(p[k], 'formatBar', 'bar'); wrap(p[k], 'where', 'where'); wrap(p[k], 'actions', 'actions'); }
+      for (const k of Object.keys(p)) if (p[k]?.refresh && p[k]?.decorate) { wrap(p[k], 'refresh', 'chrome'); wrap(p[k], 'formatBar', 'bar'); wrap(p[k], 'dailyNavigation', 'daily-nav'); wrap(p[k], 'actions', 'actions'); }
     });
   }
   results['typing, plugin on'] = await typing();
