@@ -1,5 +1,5 @@
 // What Quiet Panes adds around Obsidian's note view: pin and favourite buttons in the header,
-// the notebook chips under the title, and the floating formatting bar.
+// the folder chips under the title, and the floating formatting bar.
 //
 // The header buttons use the public ItemView.addAction. Obsidian has no API for the area
 // under a note's title or for a bar over the editor, so those two are placed in the view's

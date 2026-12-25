@@ -129,7 +129,7 @@ Four themes.
   await write('Areas/Meetings/Mixed endings.md', 'line one\nline two\r\nline three\rline four\n\n\ntrailing spaces   \n\ttabbed\n');
   await write('Areas/Meetings/BOM note.md', '﻿---\ntitle: bom\n---\nHas a byte order mark.\n');
   await write('Areas/People.md', '# People\n\nSee [[Meeting notes]].\n');
-  await write('Areas/Empty notebook/.gitkeep', '');
+  await write('Areas/Empty folder/.gitkeep', '');
   await write('Reference/Duplicate.md', 'First duplicate.\n');
   await write('Reference/Deep/Duplicate.md', 'Second duplicate, linked as [[Reference/Duplicate]].\n');
   await write('Reference/Odd formatting.md', `Setext heading

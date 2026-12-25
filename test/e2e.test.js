@@ -179,6 +179,8 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
   await t.test('a first run shows the welcome card once, and every icon is drawn by Obsidian', async () => {
     await page.waitForSelector('.qp-nav .qp-welcome');
     assert.match(await page.locator('.qp-nav .qp-welcome').textContent(), /Pin what needs your attention/);
+    assert.match(await page.locator('.qp-nav .qp-welcome').textContent(), /Folders are your vault folders/);
+    assert.doesNotMatch(await page.locator('.qp-nav .qp-welcome').textContent(), /\bnotebooks?\b|\bstacks?\b/i);
     await page.click('.qp-nav [data-key="welcome-close"]');
     await waitFor(async () => (await page.locator('.qp-nav .qp-welcome').count()) === 0);
     assert.equal(await plugin((p) => p.settings.showWelcome), false);
@@ -187,7 +189,7 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.ok(icons.length > 8 && icons.every(Boolean), 'an icon was left empty');
   });
 
-  await t.test('the navigator shows the vault as stacks and notebooks, with counts and previews', async () => {
+  await t.test('the navigator shows the vault as folders and subfolders, with counts and previews', async () => {
     assert.equal(await page.locator('.qp-nav').count(), 1);
     assert.equal(await page.locator('.side-container[data-container=""] .side-count').textContent(), '3');
     assert.deepEqual(await page.locator('.side-container.level-0 .side-label').allTextContents(), ['Inbox', 'Areas', 'Projects', 'Reference']);
@@ -195,7 +197,7 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.deepEqual(await page.locator('.side-period .side-label').allTextContents(), ['Today', 'This Week', 'This Quarter']);
     await waitFor(() => page.locator('.note-row-preview:has-text("Quick thoughts")').count());
     assert.equal(await page.locator('.qp-nav .note-row').count(), 3);
-    // Pinned notes lead their notebook's list; the rest follow, newest first.
+    // Pinned notes lead their folder's list; the rest follow, newest first.
     assert.deepEqual((await page.locator('.qp-nav .note-row').evaluateAll((els) => els.map((e) => !!e.querySelector('.note-row-flag')))), [true, true, false]);
     assert.ok(await page.evaluate(() => document.body.classList.contains('qp-skin')));
   });
@@ -286,14 +288,14 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.match(await doc(), /^```\n\[\]/);
   });
 
-  await t.test('selecting a notebook lists its notes, and a stack lists its notebooks’ notes too', async () => {
+  await t.test('selecting a folder lists its notes and notes in subfolders', async () => {
     await page.click('.side-container[data-container="Areas"]');
     await waitFor(async () => (await page.locator('.list-head h2').textContent()) === 'Areas');
     assert.equal(await page.locator('.qp-nav .note-row').count(), 5);
     assert.ok(await page.locator('.side-container[data-container="Areas/Meetings"]').count());
     await page.click('.side-container[data-container="Areas/Meetings"]');
     await waitFor(async () => (await page.locator('.qp-nav .note-row').count()) === 4);
-    await shot('notebook');
+    await shot('folder');
   });
 
   await t.test('nested folders expand and parent lists include notes below them', async () => {
@@ -386,7 +388,7 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     await waitFor(() => page.locator('.qp-nav:not(.is-single):not(.is-compact)').count());
   });
 
-  await t.test('renaming a notebook in Obsidian keeps its icon and the pinned order', async () => {
+  await t.test('renaming a folder in Obsidian keeps its icon and the pinned order', async () => {
     await plugin(async (p) => {
       p.settings.notebookIcons = { 'Areas/Meetings': 'people' };
       await p.saveSettings();
@@ -462,15 +464,17 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     await waitFor(async () => (await row('Loose thought').count()) === 0);
   });
 
-  await t.test('stacks and notebooks can be created, given an icon, renamed and deleted', async () => {
+  await t.test('folders and subfolders can be created, given an icon, renamed and deleted', async () => {
     await selectContainer('');
     await page.click('.qp-nav [data-key="new"]');
-    await menuItem('New stack at vault root…').click();
+    await menuItem('New top-level folder…').click();
+    await page.getByText('New top-level folder', { exact: true }).waitFor();
     await fill('Trials', 'Create');
     await waitFor(() => exists('Trials'));
     const stack = page.locator('.side-container[data-container="Trials"]');
     await stack.click({ button: 'right' });
-    await menuItem('New notebook…').click();
+    await menuItem('New subfolder…').click();
+    await page.getByText('New subfolder in Trials', { exact: true }).waitFor();
     await fill('First', 'Create');
     await waitFor(() => exists('Trials/First'));
     const nb = page.locator('.side-container[data-container="Trials/First"]');
@@ -488,11 +492,12 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
 
     await nb.click({ button: 'right' });
     await menuItem('Rename…').click();
+    await page.getByText('Rename folder', { exact: true }).waitFor();
     await fill('Second', 'Rename');
     await waitFor(() => exists('Trials/Second/Untitled.md'));
     await waitFor(() => plugin((p, c) => p.settings.notebookIcons['Trials/Second'] === c, chosen));
 
-    // Dragging a note onto a notebook moves it there.
+    // Dragging a note onto a folder moves it there.
     await selectContainer('');
     await page.evaluate(() => {
       const from = [...document.querySelectorAll('.qp-nav .note-row')].find((r) => r.querySelector('.note-row-title').textContent === 'Typing test');
@@ -513,6 +518,7 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.equal(await stack.locator('.side-count').textContent(), '2');
     await stack.click({ button: 'right' });
     await menuItem('Delete…').click();
+    assert.match(await page.locator('.modal').textContent(), /Delete the folder “Trials”/);
     assert.match(await page.locator('.modal').textContent(), /everything inside it: 2 notes and 1 other file\./);
     await page.click('.modal button:text-is("Move to trash")');
     await waitFor(async () => !(await exists('Trials')));
@@ -520,51 +526,52 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     await waitFor(() => plugin((p) => !Object.keys(p.settings.notebookIcons).some((k) => k.startsWith('Trials'))));
   });
 
-  await t.test('the Notebooks + creates notebooks and stacks, never notes', checkCreation);
+  await t.test('the Folders + creates folders, never notes', checkCreation);
 
   async function checkCreation() {
     const cases = [];
     const plus = page.locator('.qp-nav [data-key="new"]');
     const menuItems = page.locator('.menu .menu-item');
-    const newStack = menuItem('New stack at vault root…');
+    const newTopLevel = menuItem('New top-level folder…');
     const before = await hashes(vault);
-    for (const [selected, parent, notebook] of [
+    for (const [selected, parent, folder] of [
       ['', '', ''],
       ['Projects', 'Projects', 'From Projects'],
       ['Projects/Workbook', 'Projects', 'Beside Workbook'],
       ['Projects/Workbook/Archive', 'Projects/Workbook', 'Beside Archive'],
     ]) {
       await selectContainer(selected);
-      assert.match(await plus.locator('..').textContent(), /Notebooks/);
+      assert.equal(await plus.locator('..').locator('h2').textContent(), 'Folders');
+      assert.equal(await plus.getAttribute('aria-label'), 'New folder');
       await plus.click();
-      await newStack.waitFor();
+      await newTopLevel.waitFor();
       assert.equal(await menuItems.count(), 2);
       assert.equal((await menuItems.allTextContents()).some((label) => /^New note(?:$| |…)/.test(label)), false);
       if (!selected) {
-        const unavailable = menuItem('New notebook (select a stack or notebook first)');
+        const unavailable = menuItem('New folder (select a folder first)');
         assert.match(await unavailable.getAttribute('class'), /is-disabled/);
         await page.keyboard.press('Escape');
-        cases.push({ selected, notebookDisabled: true });
+        cases.push({ selected, folderDisabled: true });
         continue;
       }
-      if (selected.endsWith('/Archive')) await shot('notebooks-create-menu');
-      await menuItem(`New notebook in ${parent}…`).click();
-      await page.getByText(`New notebook in ${parent}`, { exact: true }).waitFor();
-      await fill(notebook, 'Create');
-      await waitFor(() => exists(`${parent}/${notebook}`));
-      if (selected !== parent) assert.equal(await exists(`${selected}/${notebook}`), false);
+      if (selected.endsWith('/Archive')) await shot('folders-create-menu');
+      await menuItem(`New folder in ${parent}…`).click();
+      await page.getByText(`New folder in ${parent}`, { exact: true }).waitFor();
+      await fill(folder, 'Create');
+      await waitFor(() => exists(`${parent}/${folder}`));
+      if (selected !== parent) assert.equal(await exists(`${selected}/${folder}`), false);
 
       await selectContainer(selected);
       await plus.click();
-      await newStack.click();
-      const stack = `Stack from ${selected.replaceAll('/', ' ')}`;
-      await fill(stack, 'Create');
-      await waitFor(() => exists(stack));
-      assert.equal(await exists(`${selected}/${stack}`), false);
-      cases.push({ selected, notebook: `${parent}/${notebook}`, stack });
+      await newTopLevel.click();
+      const topLevel = `Folder from ${selected.replaceAll('/', ' ')}`;
+      await fill(topLevel, 'Create');
+      await waitFor(() => exists(topLevel));
+      assert.equal(await exists(`${selected}/${topLevel}`), false);
+      cases.push({ selected, folder: `${parent}/${folder}`, topLevel });
       await plugin(async (p, paths) => {
         for (const path of paths) await p.app.vault.delete(p.app.vault.getAbstractFileByPath(path), true);
-      }, [`${parent}/${notebook}`, stack]);
+      }, [`${parent}/${folder}`, topLevel]);
     }
     assert.deepEqual(await hashes(vault), before);
     return { cases, inventory: before };
@@ -653,6 +660,8 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     const ids = await page.evaluate(() => Object.keys(app.commands.commands).filter((c) => c.startsWith('quiet-panes:')).sort());
     assert.deepEqual(ids, ['daily-next', 'daily-previous', 'move-note', 'new-note', 'open-navigator', 'open-today', 'reveal-note', 'search', 'toggle-favourite', 'toggle-pin'].map((c) => `quiet-panes:${c}`));
     assert.deepEqual(await page.evaluate(() => Object.values(app.commands.commands).filter((c) => c.id.startsWith('quiet-panes:') && c.hotkeys?.length).map((c) => c.id)), []);
+    const folderCommands = await page.evaluate(() => ['new-note', 'move-note', 'reveal-note'].map(id => app.commands.commands[`quiet-panes:${id}`].name));
+    assert.deepEqual(folderCommands.map(name => name.replace(/^Quiet Panes: /, '')), ['New note in the current folder', 'Move this note to another folder', 'Show this note’s folder in the navigator']);
     await page.evaluate(() => app.commands.executeCommandById('quiet-panes:toggle-pin'));
     await waitFor(async () => (await read('Reference/Zebra crossing rules.md')) === '---\npinned: true\n---\n');
     await page.evaluate(() => app.commands.executeCommandById('quiet-panes:toggle-favourite'));
@@ -676,6 +685,9 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     });
     const item = (name) => sp.locator(`.setting-item:has(.setting-item-name:text-is("${name}"))`);
     assert.equal(await item('Pinned').count(), 1);
+    assert.equal(await item('Folder labels').count(), 1);
+    assert.equal(await item('Folder chips under the title').count(), 1);
+    assert.match(await item('New button').textContent(), /Folders/);
     await item('Pinned').locator('.checkbox-container').click();
     await waitFor(async () => (await page.locator('.qp-nav .side-fold:has-text("Pinned")').count()) === 0);
     await item('Density').locator('select:not(.is-measuring)').selectOption('compact');

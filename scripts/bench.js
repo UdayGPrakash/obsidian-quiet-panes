@@ -26,8 +26,8 @@ async function makeVault(dir) {
   };
   for (let i = 0; made < COUNT; i++) {
     const stack = stacks[i % stacks.length];
-    const notebook = `Notebook ${String(i % 40).padStart(2, '0')}`;
-    const where = i % 50 === 0 ? '' : i % 9 === 0 ? `${stack}/` : `${stack}/${notebook}/`;
+    const folder = `Folder ${String(i % 40).padStart(2, '0')}`;
+    const where = i % 50 === 0 ? '' : i % 9 === 0 ? `${stack}/` : `${stack}/${folder}/`;
     const fm = i % 250 === 0 ? '---\npinned: true\n---\n' : i % 180 === 0 ? '---\nfavorite: true\ntags: [a, b]\n---\n' : '';
     // One note in fifty is long, to show what a big file costs.
     const paragraphs = i % 50 === 7 ? 400 : 6;
@@ -92,7 +92,7 @@ try {
     if (process.env.BENCH_TRACE) console.log(await page.evaluate(() => JSON.stringify(window.__qpTrace ?? [])));
     return `${long.length} pauses over 50 ms, worst ${long.length ? Math.round(Math.max(...long)) : 0} ms`;
   };
-  await page.evaluate(() => app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath('Projects/Notebook 04/Note 4.md')));
+  await page.evaluate(() => app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath('Projects/Folder 04/Note 4.md')));
   await sleep(800);
   results['typing, plugin off'] = await typing();
   results['enable to first list (ms)'] = await page.evaluate(async () => {
@@ -127,8 +127,8 @@ try {
     out['search titles (ms)'] = null;
     return out;
   }));
-  // Previews for the first screen of a notebook nobody has opened yet.
-  results['previews for a fresh notebook (ms)'] = await page.evaluate(async () => {
+  // Previews for the first screen of a folder nobody has opened yet.
+  results['previews for a fresh folder (ms)'] = await page.evaluate(async () => {
     const p = app.plugins.plugins['quiet-panes'];
     p.store.previews.clear();
     const t = performance.now();
@@ -147,7 +147,7 @@ try {
   });
   // Typing: the longest the page was blocked while 300 characters went in and Obsidian saved.
   // The same note as the plugin-off run, so the two typing figures compare like with like.
-  await page.evaluate(() => app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath('Projects/Notebook 04/Note 4.md')));
+  await page.evaluate(() => app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath('Projects/Folder 04/Note 4.md')));
   await sleep(1500);
   if (process.env.BENCH_TRACE) {
     await page.evaluate(() => {

@@ -19,9 +19,9 @@ if (result.status !== 0) {
 } else {
   const receipt = path.join(dir, 'creation.json');
   const proof = JSON.parse(await fs.readFile(receipt, 'utf8').catch(() => 'null'));
-  const screenshot = await fs.stat(path.join(dir, 'notebooks-create-menu.png')).catch(() => null);
+  const screenshot = await fs.stat(path.join(dir, 'folders-create-menu.png')).catch(() => null);
   if (proof?.cases?.length !== 4 || !screenshot?.size) {
-    console.error('No complete creation proof: did the Notebooks + scenario run?');
+    console.error('No complete creation proof: did the Folders + scenario run?');
     process.exitCode = 1;
   } else {
     console.log('Creation proof:', receipt);

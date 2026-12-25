@@ -22,7 +22,7 @@ export function fixture(size) {
   };
   for (let i = 0; i < size; i++) {
     const stack = ['Projects', 'Areas', 'Resources', 'Archive'][i % 4];
-    const dir = i % 50 === 0 ? '' : i % 9 === 0 ? stack : stack + '/Notebook ' + String(i % 40).padStart(2, '0');
+    const dir = i % 50 === 0 ? '' : i % 9 === 0 ? stack : stack + '/Folder ' + String(i % 40).padStart(2, '0');
     for (const path of [stack, dir]) if (path && !folders.has(path)) folders.set(path, Object.assign(new TFolder(), { path }));
     const file = add((dir ? dir + '/' : '') + 'Note ' + i + '.md');
     file.frontmatter = { pinned: i % 250 === 0, favorite: i % 180 === 0 };

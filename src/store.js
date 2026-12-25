@@ -1,4 +1,4 @@
-// The plugin's picture of the vault: notes with their flags, the stack and notebook tree,
+// The plugin's picture of the vault: notes with their flags, the folder tree,
 // and the small amount of interface state that is kept per device. Everything is read
 // through Obsidian's Vault and MetadataCache; nothing here touches the file system itself.
 import { TFile, TFolder, normalizePath } from 'obsidian';
@@ -183,7 +183,7 @@ export class Store {
   notesIn(container) {
     const list = this.visibleNotes().filter((n) => containsFolder(container, n.container));
     const first = this.plugin.settings.pinnedFirst;
-    // Pinned notes are the ones that need attention, so they lead their notebook's list.
+    // Pinned notes are the ones that need attention, so they lead their folder's list.
     return list.sort((a, b) => (first ? Number(b.pinned) - Number(a.pinned) : 0) || b.mtime - a.mtime);
   }
   pinnedNotes() {
@@ -278,7 +278,7 @@ export class Store {
   }
 
   // Called when Obsidian shows a file. With "follow the open note" on, the navigator moves
-  // to the note's notebook, unless the note was picked from the list that is showing.
+  // to the note's folder, unless the note was picked from the list that is showing.
   opened(file) {
     const path = file instanceof TFile ? file.path : null;
     if (path === this.open) return;

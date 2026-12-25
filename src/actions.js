@@ -178,12 +178,12 @@ export class Actions {
     }
   }
 
-  // ---- stacks and notebooks -----------------------------------------------------------
+  // ---- folders -----------------------------------------------------------
 
   async createFolder(parent, { asNotebook = false } = {}) {
-    const kind = asNotebook ? 'notebook' : !parent ? 'stack' : parent.includes('/') ? 'subfolder' : 'notebook';
-    const title = parent ? `New ${kind} in ${asNotebook ? parent : basename(parent)}` : 'New stack';
-    const name = await promptModal(this.app, { title, label: 'Name', confirm: 'Create', validate: validateName, hint: parent ? '' : 'A stack is a top-level folder in your vault.' });
+    const kind = !parent ? 'top-level folder' : asNotebook ? 'folder' : 'subfolder';
+    const title = parent ? `New ${kind} in ${asNotebook ? parent : basename(parent)}` : 'New top-level folder';
+    const name = await promptModal(this.app, { title, label: 'Name', confirm: 'Create', validate: validateName, hint: parent ? '' : 'This folder will be created at your vault root.' });
     if (!name) return;
     const path = join(parent, name);
     if (this.app.vault.getAbstractFileByPath(path)) return new Notice(`There is already a folder called “${name}” here.`);
@@ -200,7 +200,7 @@ export class Actions {
   async renameFolder(path) {
     const folder = this.folder(path);
     if (!folder) return;
-    const name = await promptModal(this.app, { title: `Rename ${path.includes('/') ? 'notebook' : 'stack'}`, label: 'Name', value: folder.name, confirm: 'Rename', validate: validateName });
+    const name = await promptModal(this.app, { title: 'Rename folder', label: 'Name', value: folder.name, confirm: 'Rename', validate: validateName });
     if (!name || name === folder.name) return;
     const target = join(dirname(path), name);
     if (this.app.vault.getAbstractFileByPath(target)) return new Notice(`There is already a folder called “${name}” here.`);
@@ -213,7 +213,7 @@ export class Actions {
   async trashFolder(path) {
     const folder = this.folder(path);
     if (!folder) return;
-    const kind = path.includes('/') ? 'notebook' : 'stack';
+    const kind = 'folder';
     const ok = await confirmModal(this.app, {
       title: `Delete the ${kind} “${folder.name}”?`,
       body: trashSummary(kind, countContents(folder)),
@@ -228,7 +228,7 @@ export class Actions {
       this.fail(e);
     }
   }
-  // The icon is kept in the plugin's settings, keyed by the notebook's path. Nothing is
+  // The icon is kept in the plugin's settings, keyed by the folder's path. Nothing is
   // written to the notes or the folder.
   async chooseNotebookIcon(path) {
     const current = this.plugin.settings.notebookIcons[path] ?? '';

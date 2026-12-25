@@ -7,6 +7,7 @@ import { countContents, trashSummary } from '../src/lib/contents.js';
 import { setFlag, getFlag } from '../src/lib/frontmatter.js';
 import { buildTree, containerOf, containsFolder, folderAncestors, makeHiddenTest } from '../src/lib/model.js';
 import { normaliseSettings, DEFAULT_SETTINGS, FORMAT_BUTTONS } from '../src/lib/options.js';
+import { ICONS, notebookIconName } from '../src/lib/dom.js';
 import { THEMES, contrast } from '../src/lib/themes.js';
 
 // A stand-in for CodeMirror's view: enough to run a command and read the result.
@@ -120,11 +121,11 @@ test('deleting a folder counts everything in it, hidden or not', () => {
   const file = (name) => ({ name, extension: name.split('.').pop() });
   const folder = { children: [file('a.md'), file('b.MD'), { children: [file('c.md'), file('shot.png'), { children: [] }] }, file('sheet.pdf')] };
   assert.deepEqual(countContents(folder), { notes: 3, others: 2 });
-  assert.equal(trashSummary('stack', { notes: 3, others: 2 }), 'It moves to the trash with everything inside it: 3 notes and 2 other files.');
-  assert.equal(trashSummary('notebook', { notes: 1, others: 1 }), 'It moves to the trash with everything inside it: 1 note and 1 other file.');
-  assert.equal(trashSummary('notebook', { notes: 0, others: 2 }), 'It moves to the trash with everything inside it: 2 files.');
-  assert.equal(trashSummary('notebook', { notes: 2, others: 0 }), 'It moves to the trash with everything inside it: 2 notes.');
-  assert.equal(trashSummary('stack', { notes: 0, others: 0 }), 'The stack is empty. It moves to the trash.');
+  assert.equal(trashSummary('folder', { notes: 3, others: 2 }), 'It moves to the trash with everything inside it: 3 notes and 2 other files.');
+  assert.equal(trashSummary('folder', { notes: 1, others: 1 }), 'It moves to the trash with everything inside it: 1 note and 1 other file.');
+  assert.equal(trashSummary('folder', { notes: 0, others: 2 }), 'It moves to the trash with everything inside it: 2 files.');
+  assert.equal(trashSummary('folder', { notes: 2, others: 0 }), 'It moves to the trash with everything inside it: 2 notes.');
+  assert.equal(trashSummary('folder', { notes: 0, others: 0 }), 'The folder is empty. It moves to the trash.');
 });
 
 test('pin and favourite edit one frontmatter line and keep every other byte', () => {
@@ -181,8 +182,20 @@ test('settings survive a hand-edited or older data.json', () => {
   assert.deepEqual(s.hiddenFolders, []);
   assert.deepEqual(s.pinnedOrder, ['a.md']);
   assert.deepEqual(s.notebookIcons, {});
+  // Existing on-disk keys remain supported after the user-facing folder terminology change.
+  const legacy = normaliseSettings({ notebookIcons: { 'Areas/Meetings': 'people' }, showNewStack: false });
+  assert.deepEqual(legacy.notebookIcons, { 'Areas/Meetings': 'people' });
+  assert.equal(legacy.showNewStack, false);
   // Every on/off control has a default, so a new option is on for people upgrading.
   assert.ok(Object.values(DEFAULT_SETTINGS).filter((v) => typeof v === 'boolean').length >= 24);
+});
+
+test('default folder glyphs change without changing custom icon IDs', () => {
+  assert.deepEqual(ICONS.stack, ['folder-tree', 'folder']);
+  assert.deepEqual(ICONS.notebook, ['folder']);
+  assert.equal(notebookIconName(''), 'notebook');
+  assert.equal(notebookIconName('book'), 'nb-book');
+  assert.deepEqual(ICONS['nb-book'], ['book-open']);
 });
 
 test('every palette keeps text readable', () => {
