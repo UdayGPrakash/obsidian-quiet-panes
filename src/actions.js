@@ -180,9 +180,9 @@ export class Actions {
 
   // ---- folders -----------------------------------------------------------
 
-  async createFolder(parent, { asNotebook = false } = {}) {
-    const kind = !parent ? 'top-level folder' : asNotebook ? 'folder' : 'subfolder';
-    const title = parent ? `New ${kind} in ${asNotebook ? parent : basename(parent)}` : 'New top-level folder';
+  async createFolder(parent, { showFullPath = false } = {}) {
+    const kind = parent ? 'subfolder' : 'top-level folder';
+    const title = parent ? `New ${kind} in ${showFullPath ? parent : basename(parent)}` : 'New top-level folder';
     const name = await promptModal(this.app, { title, label: 'Name', confirm: 'Create', validate: validateName, hint: parent ? '' : 'This folder will be created at your vault root.' });
     if (!name) return;
     const path = join(parent, name);

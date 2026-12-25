@@ -534,11 +534,14 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     const menuItems = page.locator('.menu .menu-item');
     const newTopLevel = menuItem('New top-level folder…');
     const before = await hashes(vault);
-    for (const [selected, parent, folder] of [
-      ['', '', ''],
-      ['Projects', 'Projects', 'From Projects'],
-      ['Projects/Workbook', 'Projects', 'Beside Workbook'],
-      ['Projects/Workbook/Archive', 'Projects/Workbook', 'Beside Archive'],
+    // Reveal the nested fixture path explicitly; a fresh profile may start collapsed.
+    await selectContainer('Projects');
+    await selectContainer('Projects/Workbook');
+    for (const [selected, folder] of [
+      ['Projects/Workbook/Archive', 'Inside Archive'],
+      ['Projects', 'From Projects'],
+      ['Projects/Workbook', 'Inside Workbook'],
+      ['', ''],
     ]) {
       await selectContainer(selected);
       assert.equal(await plus.locator('..').locator('h2').textContent(), 'Folders');
@@ -546,32 +549,73 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
       await plus.click();
       await newTopLevel.waitFor();
       assert.equal(await menuItems.count(), 2);
-      assert.equal((await menuItems.allTextContents()).some((label) => /^New note(?:$| |…)/.test(label)), false);
+      const labels = await menuItems.allTextContents();
+      const expected = selected ? `New subfolder in ${selected}…` : 'New subfolder (select a folder first)';
+      assert.deepEqual(labels, [expected, 'New top-level folder…']);
+      const paths = [];
+      const result = { selected };
       if (!selected) {
-        const unavailable = menuItem('New folder (select a folder first)');
-        assert.match(await unavailable.getAttribute('class'), /is-disabled/);
-        await page.keyboard.press('Escape');
-        cases.push({ selected, folderDisabled: true });
-        continue;
-      }
-      if (selected.endsWith('/Archive')) await shot('folders-create-menu');
-      await menuItem(`New folder in ${parent}…`).click();
-      await page.getByText(`New folder in ${parent}`, { exact: true }).waitFor();
-      await fill(folder, 'Create');
-      await waitFor(() => exists(`${parent}/${folder}`));
-      if (selected !== parent) assert.equal(await exists(`${selected}/${folder}`), false);
+        assert.match(await menuItem(expected).getAttribute('class'), /is-disabled/);
+        result.folderDisabled = true;
+      } else {
+        if (selected.endsWith('/Archive')) await shot('folders-create-menu');
+        await menuItem(expected).click();
+        await page.getByText(`New subfolder in ${selected}`, { exact: true }).waitFor();
+        await fill(folder, 'Create');
+        const child = `${selected}/${folder}`;
+        await waitFor(() => exists(child));
+        // Old behavior created beside the selected folder, not inside it.
+        const parent = selected.includes('/') ? selected.slice(0, selected.lastIndexOf('/')) : '';
+        assert.equal(await exists(parent ? `${parent}/${folder}` : folder), false);
+        assert.equal(await exists(folder), false);
+        paths.push(child);
+        result.folder = child;
 
-      await selectContainer(selected);
-      await plus.click();
+        if (selected.endsWith('/Archive')) {
+          // Invalid, cancelled, and duplicate names never create anything else.
+          await selectContainer(selected);
+          await plus.click();
+          await menuItem(expected).click();
+          await fill('Bad/name', 'Create');
+          await page.waitForFunction(() => !!document.querySelector('.qp-dialog-error')?.textContent);
+          await page.fill('.modal .qp-dialog-input', 'Cancelled child');
+          await page.click('.modal button:text-is("Cancel")');
+          assert.equal(await exists(`${selected}/Bad`), false);
+          assert.equal(await exists(`${selected}/Cancelled child`), false);
+          await selectContainer(selected);
+          await plus.click();
+          await menuItem(expected).click();
+          await fill(folder, 'Create');
+          await page.getByText(`There is already a folder called “${folder}” here.`, { exact: true }).waitFor();
+          assert.equal(await exists(child), true);
+
+          // Existing context-menu command still creates directly under its selected folder.
+          await page.locator(`.side-container[data-container="${selected}"]`).click({ button: 'right' });
+          await menuItem('New subfolder…').click();
+          await page.getByText('New subfolder in Archive', { exact: true }).waitFor();
+          await fill('Via context menu', 'Create');
+          const context = `${selected}/Via context menu`;
+          await waitFor(() => exists(context));
+          assert.equal(await exists(`${parent}/Via context menu`), false);
+          paths.push(context);
+          result.contextFolder = context;
+          result.validationCancelAndDuplicate = true;
+        }
+        await selectContainer(selected);
+        await plus.click();
+      }
+      // Root creation is available even while a nested folder is selected or Inbox is open.
       await newTopLevel.click();
-      const topLevel = `Folder from ${selected.replaceAll('/', ' ')}`;
+      const topLevel = `Folder from ${selected ? selected.replaceAll('/', ' ') : 'Inbox'}`;
       await fill(topLevel, 'Create');
       await waitFor(() => exists(topLevel));
-      assert.equal(await exists(`${selected}/${topLevel}`), false);
-      cases.push({ selected, folder: `${parent}/${folder}`, topLevel });
+      if (selected) assert.equal(await exists(`${selected}/${topLevel}`), false);
+      result.topLevel = topLevel;
+      paths.push(topLevel);
+      cases.push(result);
       await plugin(async (p, paths) => {
         for (const path of paths) await p.app.vault.delete(p.app.vault.getAbstractFileByPath(path), true);
-      }, [`${parent}/${folder}`, topLevel]);
+      }, paths);
     }
     assert.deepEqual(await hashes(vault), before);
     return { cases, inventory: before };
