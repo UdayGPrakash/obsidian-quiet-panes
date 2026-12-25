@@ -20,7 +20,7 @@ Obsidian's own views may suit you better.
   folders as Inbox (notes at the vault root), top-level folders, and subfolders.
   Expand any folder to see its subfolders, including empty ones.
   Select a folder to see its notes and all notes below it. Hidden folders stay hidden.
-- Use **+** beside **Folders** to create a folder in context or a top-level folder at the vault root. The menu shows where each goes. To create a note, use the compose button above the note list.
+- Use **+** beside **Folders** to create a subfolder directly inside the selected folder or a top-level folder at the vault root. The menu shows where each goes. To create a note, use the compose button above the note list.
 - **Note list**: title, preview, date. Notes from a subfolder show where they live. Drag a
   note onto the exact folder you want to move it to.
 - **Icons** come from Obsidian's own set, so they follow your theme. Right-click a subfolder to give it one of 63 icons.

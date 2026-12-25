@@ -175,15 +175,13 @@ export class QuietPanesView extends ItemView {
     ]);
   }
 
-  // A folder joins the selected top-level folder or sits beside the selected subfolder.
+  // A subfolder always goes inside the selected folder, at any depth.
   // The other menu action creates a top-level folder regardless of selection.
   newMenu(at) {
     const a = this.actions;
-    const c = this.store.ui.container ?? '';
-    const slash = c.lastIndexOf('/');
-    const parent = slash < 0 ? c : c.slice(0, slash);
+    const parent = this.store.ui.container ?? '';
     showMenu(at, [
-      { label: parent ? `New folder in ${parent}…` : 'New folder (select a folder first)', icon: 'folder-plus', disabled: !parent, onSelect: () => a.createFolder(parent, { asNotebook: true }) },
+      { label: parent ? `New subfolder in ${parent}…` : 'New subfolder (select a folder first)', icon: 'folder-plus', disabled: !parent, onSelect: () => a.createFolder(parent, { showFullPath: true }) },
       { label: 'New top-level folder…', icon: 'folder-plus', onSelect: () => a.createFolder('') },
     ]);
   }
