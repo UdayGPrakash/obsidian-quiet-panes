@@ -13,7 +13,6 @@ import fs from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright-core';
 import { makeFixture } from '../scripts/make-vault.js';
 import { buildPlugin } from '../scripts/build.js';
 
@@ -61,6 +60,7 @@ async function hashes(dir, rel = '') {
 
 test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is not installed', timeout: 300_000 }, async (t) => {
   assert.ok(installed, 'Obsidian is required. Set OBSIDIAN_BIN to the desktop executable.');
+  const { chromium } = await import('playwright-core');
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'obsidian-quiet-panes-'));
   const vault = path.join(tmp, 'Fixture');
   const profile = path.join(tmp, 'profile');
