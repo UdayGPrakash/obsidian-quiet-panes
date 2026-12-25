@@ -64,9 +64,9 @@ Click **Interviews** to narrow the list. A note from deeper down shows its locat
 Empty folders are visible. Folders in **Hidden folders** and their contents stay out
 of the navigator and folder lists. **Inbox** still shows only the notes at the vault root.
 
-Use **+** beside **Folders** to create a folder inside the selected top-level folder or
-alongside the selected subfolder. From **Inbox**, select a folder first to enable that
-option. A new top-level folder always goes at the vault root. To create a
+Use **+** beside **Folders** to create a subfolder directly inside the selected folder,
+at any depth. The menu names its exact destination. From **Inbox**, select a folder
+first to enable that option. A new top-level folder always goes at the vault root. To create a
 note, use the compose button above the note list.
 
 ## A day with it
