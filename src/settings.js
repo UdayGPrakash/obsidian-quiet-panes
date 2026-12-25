@@ -62,8 +62,7 @@ export class QuietPanesSettingTab extends PluginSettingTab {
     heading('On a note');
     toggle('Pin button', 'In the top right of every note.', 'pinButton');
     toggle('Favourite button', 'In the top right of every note.', 'favouriteButton');
-    toggle('Folder chips under the title', 'Show where the note lives, under its title. Needs “Show inline title” in Obsidian’s Appearance settings.', 'chips');
-    toggle('Daily note arrows', 'On a daily note: previous, next and Today, beside the chips.', 'dailyNav');
+    toggle('Daily note arrows', 'On a daily note: previous, next and Today, under its title. Needs “Show inline title” in Obsidian’s Appearance settings.', 'dailyNav');
     toggle('Type [] for a checklist item', 'On an empty line, or straight after a list marker, typing [] starts a task.', 'taskShortcut');
     toggle('Formatting bar', 'A floating bar at the bottom of a note. Desktop and tablet only.', 'formatBar', true);
     if (s.formatBar) {

@@ -1,8 +1,7 @@
 # Quiet Panes for Obsidian
 
 A calm three-pane layout for Obsidian: a sidebar of pinned notes, favourites and folders,
-a note list with previews, and your note, with folder chips under the title and a small
-formatting bar.
+a note list with previews, and your note with a small formatting bar.
 
 ![The Workbook folder is selected. Archive and its 2023 subfolder appear in the sidebar, and the Old plan note from 2023 is visible in the Workbook list.](docs/screenshots/nested-folders.png)
 
@@ -24,8 +23,8 @@ Obsidian's own views may suit you better.
 - **Note list**: title, preview, date. Notes from a subfolder show where they live. Drag a
   note onto the exact folder you want to move it to.
 - **Icons** come from Obsidian's own set, so they follow your theme. Right-click a subfolder to give it one of 63 icons.
-- **On a note**: pin and favourite buttons, chips showing where the note lives, previous
-  and next arrows on daily notes, and a floating formatting bar.
+- **On a note**: pin and favourite buttons and a floating formatting bar. Daily notes have
+  previous, next and Today controls beneath the title.
 - **Typing `[]`** at the start of a line starts a checklist item.
 - **Search** across titles and text, from the list or the command palette.
 - **Quiet Panes colours**: two light and two dark palettes, or keep your own Obsidian theme.
@@ -69,9 +68,9 @@ the sidebar, widening the sidebar on first run, and reading the attachments fold
 
 ## Limits
 
-- The chips and the formatting bar are placed inside Obsidian's note view, which has no
-  API for that. If an Obsidian update changes that view they may disappear until updated;
-  nothing else is affected.
+- Daily note arrows need **Show inline title** in Obsidian’s Appearance settings. The arrows
+  and the formatting bar are placed inside Obsidian’s note view, which has no API for that.
+  If an Obsidian update changes that view they may disappear until updated; nothing else is affected.
 - The editor is Obsidian's. Obsidian rewrites Windows (CRLF) line endings as LF when you
   leave a note, with or without this plugin.
 - "Open another vault" opens Obsidian's vault chooser; a plugin cannot switch vaults in
