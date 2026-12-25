@@ -146,8 +146,8 @@ export default class QuietPanesPlugin extends Plugin {
       // Not a public API: the sidebar keeps the width it has.
     }
   }
-  openSearch() {
-    new SearchModal(this).open();
+  openSearch(scope = null) {
+    new SearchModal(this, scope).open();
   }
 
   // ---- commands -----------------------------------------------------------------------

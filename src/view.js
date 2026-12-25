@@ -499,7 +499,7 @@ export class QuietPanesView extends ItemView {
             h('h2', null, store.containerLabel(c))),
           h('div', { class: 'list-head-actions' },
             opt.showNewNote ? iconButton('compose', 'New note', { class: 'icon-button is-round', onClick: () => this.actions.createNote(c), dataset: { key: 'new-note' } }) : null,
-            opt.showSearch ? iconButton('search', 'Search notes', { class: 'icon-button is-round', onClick: () => this.plugin.openSearch(), dataset: { key: 'list-search' } }) : null)) };
+            opt.showSearch ? iconButton('search', `Search in ${store.containerLabel(c)}`, { class: 'icon-button is-round', onClick: () => this.plugin.openSearch(c), dataset: { key: 'list-search' } }) : null)) };
       }
       if (!this.listScroll?.isConnected) this.listScroll = h('div', { class: 'list-scroll', dataset: { scroll: 'list' }, role: 'list' });
       const scroll = this.listScroll;
