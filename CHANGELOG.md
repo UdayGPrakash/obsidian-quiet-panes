@@ -3,6 +3,22 @@
 Notable changes to Quiet Panes. Written by `npm run release` from the commit history;
 versions follow [semantic versioning](https://semver.org).
 
+## 0.6.0 - 2026-12-25
+
+### Added
+
+- Scope search to the selected folder (#16)
+
+### Fixed
+
+- Remove folder pills while keeping daily navigation (#15)
+- Create subfolders inside the selected folder (#14)
+- Use folder terminology throughout Quiet Panes (#13)
+
+### Changed
+
+- Refresh one edited note without rescanning the vault (#10)
+
 ## 0.5.0 - 2026-12-12
 
 ### Added
