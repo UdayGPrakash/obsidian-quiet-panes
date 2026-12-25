@@ -27,7 +27,11 @@ Obsidian's own views may suit you better.
 - **On a note**: pin and favourite buttons, chips showing where the note lives, previous
   and next arrows on daily notes, and a floating formatting bar.
 - **Typing `[]`** at the start of a line starts a checklist item.
-- **Search** titles and text in the current folder and its descendants (Inbox: root notes only). Switch to all visible notes from the search window; the command palette searches all visible notes directly. Title matching covers the entire scope, and text matching is limited to the newest 4,000 notes. The search window shows when results are limited. New notes from search go to the folder selected when search opened, even when searching all notes.
+- **Search** titles and text in the current folder and its descendants (Inbox: root notes only).
+  Switch to all visible notes from the search window; the command palette searches all visible notes directly.
+  Title matching covers the entire scope, and text matching is limited to the newest 4,000 notes.
+  The search window shows when results are limited. New notes from search go to the folder selected
+  when search opened, even when searching all notes.
 - **Quiet Panes colours**: two light and two dark palettes, or keep your own Obsidian theme.
 
 A pinned note also leads the list of its own folder (there is a setting to turn that off); a favourite keeps its normal place. Pinned and favourite are stored in the note itself as `pinned: true` and `favorite: true`

@@ -66,7 +66,9 @@ export class SearchModal extends SuggestModal {
   updateScopeLabel() {
     this.scopeLabel.textContent = this.searchScope === null ? 'All visible notes' : `In ${this.label(this.searchScope)}`;
     if (this.scopeButton) this.scopeButton.textContent = this.searchScope === null ? `Search ${this.label(this.localScope)}` : 'Search all visible notes';
-    this.setPlaceholder(this.searchScope === null ? 'Search notes…' : `Search ${this.label(this.searchScope)}…`);
+    const inputLabel = this.searchScope === null ? 'Search all visible notes' : `Search in ${this.label(this.searchScope)}`;
+    this.inputEl.setAttribute('aria-label', inputLabel);
+    this.setPlaceholder(`${inputLabel}…`);
   }
 
   switchScope() {
@@ -82,6 +84,7 @@ export class SearchModal extends SuggestModal {
   }
 
   async getSuggestions(query) {
+    if (query.trim().length >= 2) this.statusEl.textContent = 'Searching…';
     const result = await this.session.suggest(this.searchScope, query);
     if (!this.session.isCurrent(result.request) || result.request.scope !== this.searchScope || result.request.query !== this.inputEl.value.trim()) return [];
     this.statusEl.textContent = result.status;
