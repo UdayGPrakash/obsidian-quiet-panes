@@ -327,14 +327,59 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.deepEqual(await page.locator('.qp-nav .note-row-title').allTextContents(), ['Old plan']);
   });
 
-  await t.test('search finds notes by title and by text', async () => {
+  await t.test('list search follows the folder and descendants, with a clear global switch', async () => {
+    await selectContainer('Projects');
     await page.click('.qp-nav [data-key="list-search"]');
     await page.waitForSelector('.prompt-input');
-    await page.keyboard.type('release');
-    await waitFor(() => page.locator('.qp-result-title:has-text("Release checklist")').count());
+    assert.match(await page.locator('.qp-search-scope').textContent(), /In Projects/);
+    await page.fill('.prompt-input', 'r');
+    await waitFor(async () => (await page.locator('.qp-search-status').textContent()).includes('at least 2 characters'));
+    await page.fill('.prompt-input', 'release');
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Release checklist$/ }).count());
+    await page.fill('.prompt-input', 'old plan');
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Old plan$/ }).count());
     await page.fill('.prompt-input', 'incident review');
-    await waitFor(() => page.locator('.qp-result:has-text("Backlog to check later")').count());
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Create “incident review”$/ }).count());
+    assert.equal(await page.locator('.qp-result-title').filter({ hasText: /^Backlog to check later$/ }).count(), 0);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Search all visible notes');
+    await page.keyboard.press('Shift+Tab');
+    assert.ok(await page.evaluate(() => document.activeElement?.matches('.prompt-input')));
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Backlog to check later$/ }).count());
+    assert.ok(await page.evaluate(() => document.activeElement?.matches('.prompt-input')));
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Search Projects');
+    await page.keyboard.press('Space');
+    assert.ok(await page.evaluate(() => document.activeElement?.matches('.prompt-input')));
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Create “incident review”$/ }).count());
+    assert.equal(await page.locator('.qp-result-title').filter({ hasText: /^Backlog to check later$/ }).count(), 0);
     await page.keyboard.press('Escape');
+    assert.equal(await exists('Projects/incident review.md'), false);
+
+    await selectContainer('');
+    await page.click('.qp-nav [data-key="list-search"]');
+    await page.fill('.prompt-input', 'incident review');
+    assert.match(await page.locator('.qp-search-scope').textContent(), /In Inbox/);
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Backlog to check later$/ }).count());
+    await page.fill('.prompt-input', 'old plan');
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Create “old plan”$/ }).count());
+    assert.equal(await page.locator('.qp-result-title').filter({ hasText: /^Old plan$/ }).count(), 0);
+    await page.keyboard.press('Escape');
+
+    await page.evaluate(() => app.commands.executeCommandById('quiet-panes:search'));
+    await page.waitForSelector('.prompt-input');
+    assert.match(await page.locator('.qp-search-scope').textContent(), /All visible notes/);
+    await page.fill('.prompt-input', 'Ignored note');
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Create “Ignored note”$/ }).count());
+    assert.equal(await page.locator('.qp-result-title').filter({ hasText: /^Ignored note$/ }).count(), 0);
+    await page.fill('.prompt-input', 'Release checklist');
+    await waitFor(() => page.locator('.qp-result-title').filter({ hasText: /^Release checklist$/ }).count());
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await waitFor(() => page.evaluate(() => app.workspace.getActiveFile()?.path === 'Projects/Release checklist.md'));
   });
 
   await t.test('every control can be switched off, and compact density applies', async () => {
@@ -758,6 +803,7 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     await page.click('.qp-nav [data-key="list-search"]');
     await page.waitForSelector('.prompt-input');
     await page.keyboard.type('Zebra crossing rules');
+    await page.getByRole('button', { name: 'Search all visible notes', exact: true }).click();
     await waitFor(() => page.locator('.qp-result-title:has-text("Create “Zebra crossing rules”")').count());
     await page.locator('.suggestion-item:has-text("Create “Zebra crossing rules”")').click();
     await waitFor(() => exists('Reference/Zebra crossing rules.md'));

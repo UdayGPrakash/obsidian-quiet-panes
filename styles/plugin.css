@@ -149,6 +149,11 @@ body.qp-skin .workspace-tab-header.is-active { color: var(--qp-text); }
 .quiet-panes .qp-icon-choice { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius); color: var(--text); }
 .quiet-panes .qp-icon-choice:hover { background: var(--hover); }
 .quiet-panes .qp-icon-choice.is-current { background: var(--link-active); color: var(--accent); }
+.qp-search-controls { padding: 6px 12px; color: var(--text-muted); font-size: var(--font-ui-small); border-bottom: 1px solid var(--background-modifier-border); }
+.qp-search-scope { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qp-search-scope > span { overflow-wrap: anywhere; }
+.qp-search-scope button { flex-shrink: 0; font-size: var(--font-ui-small); max-width: 55%; height: auto; white-space: normal; }
+.qp-search-status:not(:empty) { margin-top: 4px; font-size: var(--font-ui-smaller); }
 .qp-result-title { font-weight: 600; }
 .qp-result-sub { color: var(--text-muted); font-size: var(--font-ui-smaller); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

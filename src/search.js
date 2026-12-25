@@ -1,13 +1,10 @@
 // Search: titles first (fuzzy, instant), then notes whose text contains every word, with a
 // snippet. An empty query lists the most recently changed notes.
-import { SuggestModal, TFile, Keymap } from 'obsidian';
-import { h, fuzzy, highlighted } from './lib/dom.js';
+import { SuggestModal, TFile, Keymap, Scope } from 'obsidian';
+import { h, highlighted } from './lib/dom.js';
 import { stripMarkdown } from './lib/preview.js';
-import { validateName } from './lib/constants.js';
-
-const MAX_TITLES = 30;
-const MAX_TEXT = 20;
-const MAX_FILES = 4000;
+import { SearchSession } from './lib/search.js';
+import { containsFolder } from './lib/model.js';
 
 function snippetAround(text, terms) {
   const lower = text.toLowerCase();
@@ -21,19 +18,44 @@ function snippetAround(text, terms) {
 }
 
 export class SearchModal extends SuggestModal {
-  constructor(plugin) {
+  constructor(plugin, scope = null) {
     super(plugin.app);
     this.plugin = plugin;
     this.store = plugin.store;
     this.texts = new Map();
-    this.run = 0;
-    this.setPlaceholder('Search notes…');
+    this.localScope = scope;
+    this.searchScope = scope;
+    this.session = new SearchSession(this.store, note => this.text(note), scope ?? this.store.ui.container);
+
     this.setInstructions([
       { command: '↑↓', purpose: 'to move' },
       { command: '↵', purpose: 'to open' },
       { command: '⌘ ↵', purpose: 'to open in a new tab' },
     ]);
     this.emptyStateText = 'No notes match.';
+    this.scopeLabel = h('span');
+    const status = this.statusEl = h('div', { class: 'qp-search-status', role: 'status', 'aria-live': 'polite' });
+    const toggle = this.scopeButton = scope === null ? null : h('button', {
+      type: 'button', onClick: () => this.switchScope(),
+    });
+    const controls = h('div', { class: 'qp-search-controls' },
+      h('div', { class: 'qp-search-scope' }, this.scopeLabel, toggle), status);
+    this.inputEl.parentElement.after(controls);
+    // SuggestModal's native Scope consumes Enter before DOM key handlers.
+    // Only while the switch button has focus, give it a child Scope; all
+    // other keys (including Escape) continue through the native parent.
+    if (toggle) {
+      this.buttonScope = new Scope(this.scope);
+      const activate = () => { this.switchScope(); return false; };
+      this.buttonScope.register([], 'Enter', activate);
+      this.buttonScope.register([], ' ', activate);
+      toggle.addEventListener('focus', () => {
+        this.app.keymap.pushScope(this.buttonScope);
+        this.buttonScopeActive = true;
+      });
+      toggle.addEventListener('blur', () => this.popButtonScope());
+    }
+    this.updateScopeLabel();
   }
 
   where(note) {
@@ -41,53 +63,65 @@ export class SearchModal extends SuggestModal {
   }
 
   async text(note) {
+    const mtime = note.mtime;
     const hit = this.texts.get(note.path);
-    if (hit && hit.mtime === note.mtime) return hit.text;
+    if (hit && hit.mtime === mtime) return hit.text;
     const file = this.app.vault.getAbstractFileByPath(note.path);
-    if (!(file instanceof TFile)) return '';
+    if (!(file instanceof TFile)) throw new Error('Note is no longer readable');
     const text = stripMarkdown(await this.app.vault.cachedRead(file));
-    this.texts.set(note.path, { mtime: note.mtime, text });
+    this.texts.set(note.path, { mtime, text });
     return text;
   }
 
+  label(scope) {
+    return scope ? scope.replaceAll('/', ' › ') : 'Inbox';
+  }
+
+  updateScopeLabel() {
+    this.scopeLabel.textContent = this.searchScope === null ? 'All visible notes' : `In ${this.label(this.searchScope)}`;
+    if (this.scopeButton) this.scopeButton.textContent = this.searchScope === null ? `Search ${this.label(this.localScope)}` : 'Search all visible notes';
+    const inputLabel = this.searchScope === null ? 'Search all visible notes' : `Search in ${this.label(this.searchScope)}`;
+    this.inputEl.setAttribute('aria-label', inputLabel);
+    this.setPlaceholder(`${inputLabel}…`);
+  }
+
+  switchScope() {
+    this.session.invalidate();
+    this.searchScope = this.searchScope === null ? this.localScope : null;
+    this.resultContainerEl?.replaceChildren();
+    this.updateScopeLabel();
+    this.statusEl.textContent = 'Searching…';
+    // Let the native SuggestModal refresh its selection and preserve arrow/Enter
+    // behavior, using the same input event it already listens to.
+    this.inputEl.focus();
+    this.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   async getSuggestions(query) {
-    const run = ++this.run;
-    const q = query.trim();
-    const notes = this.store.visibleNotes();
-    if (!q) return [...notes].sort((a, b) => b.mtime - a.mtime).slice(0, MAX_TITLES).map((note) => ({ kind: 'title', note, indices: [] }));
-    const titles = [];
-    for (const note of notes) {
-      const m = fuzzy(q, note.title);
-      if (m) titles.push({ kind: 'title', note, indices: m.indices, score: m.score });
+    if (query.trim().length >= 2) this.statusEl.textContent = 'Searching…';
+    const result = await this.session.suggest(this.searchScope, query);
+    if (!this.session.isCurrent(result.request) || result.request.scope !== this.searchScope || result.request.query !== this.inputEl.value.trim()) return [];
+    this.statusEl.textContent = result.status;
+    return result.items;
+  }
+
+  popButtonScope() {
+    if (this.buttonScopeActive) {
+      this.app.keymap.popScope(this.buttonScope);
+      this.buttonScopeActive = false;
     }
-    titles.sort((a, b) => b.score - a.score || b.note.mtime - a.note.mtime);
-    const out = titles.slice(0, MAX_TITLES);
-    const seen = new Set(out.map((r) => r.note.path));
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (q.length >= 2) {
-      const pool = [...notes].sort((a, b) => b.mtime - a.mtime).slice(0, MAX_FILES);
-      let found = 0;
-      for (const note of pool) {
-        if (found >= MAX_TEXT) break;
-        if (seen.has(note.path)) continue;
-        const text = await this.text(note);
-        if (run !== this.run) return [];
-        const lower = text.toLowerCase();
-        if (terms.every((t) => lower.includes(t))) {
-          out.push({ kind: 'text', note, text, terms });
-          found++;
-        }
-      }
-    }
-    const exact = notes.some((n) => n.title.toLowerCase() === q.toLowerCase());
-    if (!exact && !validateName(q)) out.push({ kind: 'create', title: q });
-    return out;
+  }
+
+  onClose() {
+    this.session.cancel();
+    this.popButtonScope();
+    super.onClose();
   }
 
   renderSuggestion(item, el) {
     el.addClass('qp-result');
     if (item.kind === 'create') {
-      el.append(h('div', { class: 'qp-result-title' }, `Create “${item.title}”`), h('div', { class: 'qp-result-sub' }, `New note in ${this.store.containerLabel(this.store.ui.container)}`));
+      el.append(h('div', { class: 'qp-result-title' }, `Create “${item.title}”`), h('div', { class: 'qp-result-sub' }, `New note in ${this.label(item.container)}`));
       return;
     }
     el.append(
@@ -96,7 +130,14 @@ export class SearchModal extends SuggestModal {
   }
 
   onChooseSuggestion(item, evt) {
-    if (item.kind === 'create') return void this.plugin.actions.createNote(this.store.ui.container, item.title);
+    // Native controls may briefly retain an old row while an async search runs.
+    if (item.request !== this.session.active || item.request.cancelled || item.request.scope !== this.searchScope || item.request.query !== this.inputEl.value.trim()) return;
+    if (item.kind === 'create') {
+      if (this.store.containerExists(item.container)) void this.plugin.actions.createNote(item.container, item.title);
+      return;
+    }
+    const note = this.store.byPath.get(item.note.path);
+    if (!note || note.hidden || (this.searchScope !== null && !containsFolder(this.searchScope, note.container))) return;
     this.plugin.actions.openNote(item.note.path, { newLeaf: Keymap.isModEvent(evt) });
   }
 }

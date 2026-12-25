@@ -11,7 +11,7 @@
     "dev": "node scripts/build.js --dev",
     "test": "node scripts/build.js && node --test --test-concurrency=1 test/*.test.js",
     "verify:creation": "node scripts/verify-creation.js",
-    "test:unit": "node scripts/build.js && node --test test/unit.test.js test/build.test.js",
+    "test:unit": "node scripts/build.js && node --test test/unit.test.js test/build.test.js test/search.test.js",
     "version": "node scripts/version.js",
     "release": "node scripts/release.js",
     "commits": "node scripts/commits.js --since",
