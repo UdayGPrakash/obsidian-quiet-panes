@@ -1,5 +1,5 @@
 // Quiet Panes for Obsidian: the three-pane Quiet Panes layout inside Obsidian. A navigator in
-// the left sidebar (pinned notes, favourites, stacks and notebooks beside a note list with
+// the left sidebar (pinned notes, favourites, folders beside a note list with
 // previews), its palettes, and its additions to the note view.
 //
 // Only Obsidian's public plugin API is used for anything the plugin depends on. The few
@@ -162,12 +162,12 @@ export default class QuietPanesPlugin extends Plugin {
     };
     this.addCommand({ id: 'open-navigator', name: 'Show navigator', callback: () => this.activateView() });
     this.addCommand({ id: 'search', name: 'Search notes', callback: () => this.openSearch() });
-    this.addCommand({ id: 'new-note', name: 'New note in the current notebook', callback: () => this.actions.createNote() });
+    this.addCommand({ id: 'new-note', name: 'New note in the current folder', callback: () => this.actions.createNote() });
     this.addCommand({ id: 'toggle-pin', name: 'Pin or unpin this note', checkCallback: onNote((f) => this.actions.toggleFlag(f.path, 'pinned')) });
     this.addCommand({ id: 'toggle-favourite', name: 'Add this note to or remove it from Favourites', checkCallback: onNote((f) => this.actions.toggleFlag(f.path, 'favorite')) });
-    this.addCommand({ id: 'move-note', name: 'Move this note to another notebook', checkCallback: onNote((f) => this.actions.moveNoteDialog(f.path)) });
+    this.addCommand({ id: 'move-note', name: 'Move this note to another folder', checkCallback: onNote((f) => this.actions.moveNoteDialog(f.path)) });
     this.addCommand({
-      id: 'reveal-note', name: 'Show this note’s notebook in the navigator', checkCallback: onNote((f) => {
+      id: 'reveal-note', name: 'Show this note’s folder in the navigator', checkCallback: onNote((f) => {
         const meta = this.store.byPath.get(f.path);
         if (!meta || meta.hidden) return;
         this.store.reveal(meta);

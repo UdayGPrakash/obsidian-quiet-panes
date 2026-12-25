@@ -34,8 +34,9 @@ export const ICONS = {
   back: ['chevron-left'],
   forward: ['chevron-right'],
   inbox: ['inbox'],
-  stack: ['layers'],
-  notebook: ['notebook', 'book'],
+  // Keep the existing internal icon keys for compatibility; only the default glyphs change.
+  stack: ['folder-tree', 'folder'],
+  notebook: ['folder'],
   updown: ['chevrons-up-down'],
   compose: ['square-pen', 'pen-square', 'edit'],
   heading: ['heading'],
@@ -50,7 +51,7 @@ export const ICONS = {
   image: ['image'],
   ...Object.fromEntries(NOTEBOOK_ICONS.map((i) => [`nb-${i.id}`, i.lucide])),
 };
-// The icon name for a notebook's chosen icon id ('' or an unknown id is the default).
+// The icon name for a folder's chosen icon id ('' or an unknown id is the default).
 export const notebookIconName = (id) => (id && ICONS[`nb-${id}`] ? `nb-${id}` : 'notebook');
 
 // Obsidian draws the icons. The plugin hands its drawing function in at start, which keeps

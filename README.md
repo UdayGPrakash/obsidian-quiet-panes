@@ -1,7 +1,7 @@
 # Quiet Panes for Obsidian
 
-A calm three-pane layout for Obsidian: a sidebar of pinned notes, favourites and notebooks,
-a note list with previews, and your note, with notebook chips under the title and a small
+A calm three-pane layout for Obsidian: a sidebar of pinned notes, favourites and folders,
+a note list with previews, and your note, with folder chips under the title and a small
 formatting bar.
 
 ![The Workbook folder is selected. Archive and its 2023 subfolder appear in the sidebar, and the Old plan note from 2023 is visible in the Workbook list.](docs/screenshots/nested-folders.png)
@@ -17,20 +17,20 @@ Obsidian's own views may suit you better.
 ## What it adds
 
 - **Navigator** (left sidebar): Today and periodic notes, Pinned, Favourites, and your
-  folders as Inbox (notes at the top level), stacks (top-level folders) and notebooks
-  (folders inside them). Expand any folder to see its subfolders, including empty ones.
+  folders as Inbox (notes at the vault root), top-level folders, and subfolders.
+  Expand any folder to see its subfolders, including empty ones.
   Select a folder to see its notes and all notes below it. Hidden folders stay hidden.
-- Use **+** beside **Notebooks** to create a notebook or a stack. The menu shows where each goes. To create a note, use the compose button above the note list.
+- Use **+** beside **Folders** to create a folder in context or a top-level folder at the vault root. The menu shows where each goes. To create a note, use the compose button above the note list.
 - **Note list**: title, preview, date. Notes from a subfolder show where they live. Drag a
   note onto the exact folder you want to move it to.
-- **Icons** come from Obsidian's own set, so they follow your theme. Right-click a notebook to give it one of 63 icons.
+- **Icons** come from Obsidian's own set, so they follow your theme. Right-click a subfolder to give it one of 63 icons.
 - **On a note**: pin and favourite buttons, chips showing where the note lives, previous
   and next arrows on daily notes, and a floating formatting bar.
 - **Typing `[]`** at the start of a line starts a checklist item.
 - **Search** across titles and text, from the list or the command palette.
 - **Quiet Panes colours**: two light and two dark palettes, or keep your own Obsidian theme.
 
-A pinned note also leads the list of its own notebook (there is a setting to turn that off); a favourite keeps its normal place. Pinned and favourite are stored in the note itself as `pinned: true` and `favorite: true`
+A pinned note also leads the list of its own folder (there is a setting to turn that off); a favourite keeps its normal place. Pinned and favourite are stored in the note itself as `pinned: true` and `favorite: true`
 properties, so they travel with the vault.
 
 ## Settings

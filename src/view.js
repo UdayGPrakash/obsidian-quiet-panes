@@ -1,4 +1,4 @@
-// The Quiet Panes navigator: a sidebar (pinned notes, favourites, stacks and notebooks) next
+// The Quiet Panes navigator: a sidebar (pinned notes, favourites, folders) next
 // to a note list with previews. It lives in Obsidian's left sidebar. Wide, it shows both
 // panes; narrow (or on a phone), one pane at a time.
 import { ItemView, Keymap, Menu, Platform } from 'obsidian';
@@ -167,7 +167,7 @@ export class QuietPanesView extends ItemView {
     const a = this.actions;
     showMenu(at, [
       { label: 'New note here', icon: 'plus', onSelect: () => (this.store.selectContainer(path), a.createNote(path)) },
-      { label: isStack ? 'New notebook…' : 'New subfolder…', icon: 'book-plus', onSelect: () => a.createFolder(path) },
+      { label: 'New subfolder…', icon: 'folder-plus', onSelect: () => a.createFolder(path) },
       'separator',
       isStack ? null : { label: 'Change icon…', icon: 'image', onSelect: () => a.chooseNotebookIcon(path) },
       { label: 'Rename…', icon: 'pencil', onSelect: () => a.renameFolder(path) },
@@ -175,16 +175,16 @@ export class QuietPanesView extends ItemView {
     ]);
   }
 
-  // A notebook joins the selected stack or sits beside the selected notebook.
-  // A stack is always a top-level folder, regardless of the selection.
+  // A folder joins the selected top-level folder or sits beside the selected subfolder.
+  // The other menu action creates a top-level folder regardless of selection.
   newMenu(at) {
     const a = this.actions;
     const c = this.store.ui.container ?? '';
     const slash = c.lastIndexOf('/');
     const parent = slash < 0 ? c : c.slice(0, slash);
     showMenu(at, [
-      { label: parent ? `New notebook in ${parent}…` : 'New notebook (select a stack or notebook first)', icon: 'book-plus', disabled: !parent, onSelect: () => a.createFolder(parent, { asNotebook: true }) },
-      { label: 'New stack at vault root…', icon: 'layers', onSelect: () => a.createFolder('') },
+      { label: parent ? `New folder in ${parent}…` : 'New folder (select a folder first)', icon: 'folder-plus', disabled: !parent, onSelect: () => a.createFolder(parent, { asNotebook: true }) },
+      { label: 'New top-level folder…', icon: 'folder-plus', onSelect: () => a.createFolder('') },
     ]);
   }
 
@@ -332,7 +332,7 @@ export class QuietPanesView extends ItemView {
     return h('div', { class: 'qp-welcome' },
       h('h3', null, 'Welcome to Quiet Panes'),
       h('ul', null,
-        h('li', null, h('strong', null, 'Stacks'), ' are your top-level folders; ', h('strong', null, 'notebooks'), ' are the folders inside them.'),
+        h('li', null, h('strong', null, 'Folders'), ' are your vault folders. Expand them to see their subfolders.'),
         h('li', null, h('strong', null, 'Pin'), ' what needs your attention. It stays on top until you unpin it.'),
         h('li', null, h('strong', null, 'Favourite'), ' what you keep coming back to.')),
       h('div', { class: 'qp-welcome-actions' },
@@ -373,8 +373,8 @@ export class QuietPanesView extends ItemView {
           body.append(fav.heading);
           if (fav.open) body.append(...(favourites.length ? favourites.map((n) => this.sideNoteRow(n, 'favourite')) : [h('p', { class: 'side-empty' }, 'Keep reference notes close.')]));
         }
-        body.append(h('div', { class: 'side-heading' }, h('h2', null, 'Notebooks'),
-          opt.showNewStack ? iconButton('plus', 'New notebook or stack', { class: 'icon-button is-small', 'aria-haspopup': 'menu', onClick: (e) => this.newMenu(e.currentTarget), dataset: { key: 'new' } }) : null));
+        body.append(h('div', { class: 'side-heading' }, h('h2', null, 'Folders'),
+          opt.showNewStack ? iconButton('plus', 'New folder', { class: 'icon-button is-small', 'aria-haspopup': 'menu', onClick: (e) => this.newMenu(e.currentTarget), dataset: { key: 'new' } }) : null));
         body.append(this.containerRow({ path: '', label: 'Inbox', count: store.tree.inbox, iconName: 'inbox' }));
         const renderFolder = (folder, level) => {
           const open = expanded.has(folder.path);
@@ -385,7 +385,7 @@ export class QuietPanesView extends ItemView {
           if (open) for (const child of folder.children) renderFolder(child, level + 1);
         };
         for (const s of store.tree.stacks) renderFolder(s, 0);
-        if (!store.tree.stacks.length) body.append(h('p', { class: 'side-empty' }, 'Top-level folders in your vault appear here as stacks.'));
+        if (!store.tree.stacks.length) body.append(h('p', { class: 'side-empty' }, 'Top-level folders in your vault appear here.'));
       }
       const top = opt.showHeader || opt.showSettingsButton
         ? h('div', { class: 'side-top' }, opt.showHeader ? this.vaultButton() : h('span', { class: 'qp-grow' }),
@@ -493,7 +493,7 @@ export class QuietPanesView extends ItemView {
       const headSig = [c, store.containerLabel(c), store.containerIcon(c), this.single, opt.showNewNote, opt.showSearch].join('\u001f');
       if (this.listHead?.sig !== headSig || !this.listHead.el.isConnected) {
         this.listHead = { sig: headSig, el: h('header', { class: 'list-head' },
-          this.single ? iconButton('back', 'Back to notebooks', { class: 'icon-button qp-back', dataset: { key: 'back' }, onClick: () => store.showPane('side') }) : null,
+          this.single ? iconButton('back', 'Back to folders', { class: 'icon-button qp-back', dataset: { key: 'back' }, onClick: () => store.showPane('side') }) : null,
           h('div', { class: 'list-head-text' },
             icon(store.containerIcon(c), { size: 16 }),
             h('h2', null, store.containerLabel(c))),
@@ -529,7 +529,7 @@ export class QuietPanesView extends ItemView {
       }
       if (changed) resetRoving(scroll);
     });
-    // A different notebook starts at its top.
+    // A different folder starts at its top.
     const now = store.ui.container;
     if (this.shownContainer !== now && this.listScroll) this.listScroll.scrollTop = 0;
     this.shownContainer = now;

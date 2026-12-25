@@ -1,5 +1,5 @@
-// Icons a notebook can wear in Quiet Panes. The choice is stored in Quiet Panes's own settings
-// (per vault, keyed by the notebook's path), never in the vault, so Obsidian is unaffected.
+// Icons a subfolder can wear in Quiet Panes. The choice is stored in Quiet Panes's own settings
+// (per vault, keyed by the folder's path), never in the vault, so Obsidian is unaffected.
 // Each one names an icon in Obsidian's built-in (Lucide) set; where Lucide has renamed an
 // icon, the older name follows as a fallback for older Obsidian versions.
 export const NOTEBOOK_ICONS = [

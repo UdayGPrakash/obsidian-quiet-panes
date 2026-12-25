@@ -1,4 +1,4 @@
-// Top-level folders are stacks; subfolders are notebooks at any depth.
+// Folders can be nested at any depth; internal top-level groups are called stacks.
 import { dirname } from './links.js';
 
 export function makeHiddenTest({ attachmentsFolder = '', hiddenFolders = [] } = {}) {

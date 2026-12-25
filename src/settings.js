@@ -47,22 +47,22 @@ export class QuietPanesSettingTab extends PluginSettingTab {
     toggle('Today and periodic notes', 'Today, plus This Week, This Month and so on when the Periodic Notes plugin has them switched on.', 'showPeriods');
     toggle('Pinned', 'The list of pinned notes.', 'showPinned');
     toggle('Favourites', 'The list of favourite notes.', 'showFavourites');
-    toggle('Note counts', 'The number of notes beside each stack and notebook.', 'showCounts');
-    toggle('New button', 'The + beside “Notebooks”, for a new notebook or stack.', 'showNewStack');
+    toggle('Note counts', 'The number of notes beside each folder.', 'showCounts');
+    toggle('New button', 'The + beside “Folders”, for creating a folder.', 'showNewStack');
 
     heading('Note list', 'The right pane of the navigator.');
     toggle('New note button', 'The round compose button above the list.', 'showNewNote');
     toggle('Search button', 'The round search button above the list.', 'showSearch');
-    toggle('Pinned notes first', 'Pinned notes lead the list of their notebook, above newer notes.', 'pinnedFirst');
+    toggle('Pinned notes first', 'Pinned notes lead the list of their folder, above newer notes.', 'pinnedFirst');
     toggle('Previews', 'The first lines of each note under its title.', 'showPreviews');
     toggle('Dates', 'When each note last changed.', 'showDates');
     toggle('Pin and favourite marks', 'The small pin and star on a note’s row.', 'showFlags');
-    toggle('Notebook labels', 'In a stack’s list, the notebook each note comes from.', 'showLocation');
+    toggle('Folder labels', 'In a folder’s list, show the subfolder each note comes from.', 'showLocation');
 
     heading('On a note');
     toggle('Pin button', 'In the top right of every note.', 'pinButton');
     toggle('Favourite button', 'In the top right of every note.', 'favouriteButton');
-    toggle('Notebook chips under the title', 'Show where the note lives, under its title. Needs “Show inline title” in Obsidian’s Appearance settings.', 'chips');
+    toggle('Folder chips under the title', 'Show where the note lives, under its title. Needs “Show inline title” in Obsidian’s Appearance settings.', 'chips');
     toggle('Daily note arrows', 'On a daily note: previous, next and Today, beside the chips.', 'dailyNav');
     toggle('Type [] for a checklist item', 'On an empty line, or straight after a list marker, typing [] starts a task.', 'taskShortcut');
     toggle('Formatting bar', 'A floating bar at the bottom of a note. Desktop and tablet only.', 'formatBar', true);
@@ -78,7 +78,7 @@ export class QuietPanesSettingTab extends PluginSettingTab {
 
     heading('Behaviour');
     toggle('Ribbon button', 'The Quiet Panes button in Obsidian’s left ribbon.', 'ribbonIcon');
-    toggle('Follow the open note', 'When you open a note from somewhere else, show its notebook in the navigator.', 'followOpen');
+    toggle('Follow the open note', 'When you open a note from somewhere else, show its folder in the navigator.', 'followOpen');
     toggle('Open at startup', 'Bring the Quiet Panes navigator to the front when Obsidian starts.', 'openOnStart');
     new Setting(containerEl).setName('Hidden folders')
       .setDesc('One folder per line. Notes inside them stay out of the navigator and search. Folders starting with a dot and the attachments folder are always hidden.')

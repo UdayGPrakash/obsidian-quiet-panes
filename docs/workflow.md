@@ -16,21 +16,21 @@ by where they live or by searching, not by browsing a graph or a tag tree.
 | You do this | Quiet Panes calls it | In your vault it is |
 | --- | --- | --- |
 | Jot something down without deciding where it goes | **Inbox** | a note at the top level of the vault |
-| Group work by broad kind | **Stack** | a top-level folder |
-| Keep the notes for one project or topic together | **Notebook** | a folder at any depth inside a stack |
+| Group work by broad kind | **Top-level folder** | a top-level folder |
+| Keep the notes for one project or topic together | **Subfolder** | a folder at any depth below a top-level folder |
 | Put a note in front of you until you have dealt with it | **Pinned** | `pinned: true` in the note |
 | Keep the things you come back to again and again close | **Favourites** | `favorite: true` in the note |
 | Start the day, log as you go | **Today** | your daily note; Quiet Panes can also open weekly, monthly and quarterly notes with Periodic Notes |
 
 Nothing is stored outside your notes and folders except the order of pinned notes and the
-icons you give notebooks. Stop using the plugin and the structure is still plain folders.
+icons you give subfolders. Stop using the plugin and the structure is still plain folders.
 
 ## Pinned and Favourites are different things
 
 - **Pinned is temporary and demanding.** You pin a note because you have to come back and
   take care of it. It stays in your face until you unpin it.
 - **Favourites are permanent and quiet.** They are the notes you like having one click away.
-  Nothing about them asks for attention, and they keep their normal place in their notebook.
+  Nothing about them asks for attention, and they keep their normal place in their folder.
 
 ## It fits PARA, and things like it
 
@@ -38,17 +38,17 @@ icons you give notebooks. Stop using the plugin and the structure is still plain
 and Archives. That maps directly:
 
     Inbox                    notes at the top level, waiting to be filed
-    Projects/                stack
-      Website relaunch/      notebook
+    Projects/                top-level folder
+      Website relaunch/      subfolder
         Research/            subfolder
           Interviews/        another level
-      Hiring/                notebook
-    Areas/                   stack
-      Health/                notebook
-      Meetings/              notebook
-    Resources/               stack
-      Recipes/               notebook
-    Archive/                 stack, or list it under Hidden folders to keep it out of sight
+      Hiring/                subfolder
+    Areas/                   top-level folder
+      Health/                subfolder
+      Meetings/              subfolder
+    Resources/               top-level folder
+      Recipes/               subfolder
+    Archive/                 top-level folder, or list it under Hidden folders to keep it out of sight
 
 The same shape suits any scheme with a few broad categories and one level beneath them:
 Johnny.Decimal areas and categories, a folder per client with a folder per engagement, a
@@ -64,16 +64,16 @@ Click **Interviews** to narrow the list. A note from deeper down shows its locat
 Empty folders are visible. Folders in **Hidden folders** and their contents stay out
 of the navigator and folder lists. **Inbox** still shows only the notes at the vault root.
 
-Use **+** beside **Notebooks** to create a notebook inside the selected stack or
-alongside the selected notebook. From **Inbox**, select a stack or notebook first
-to enable that option. A new stack always goes at the vault root. To create a
+Use **+** beside **Folders** to create a folder inside the selected top-level folder or
+alongside the selected subfolder. From **Inbox**, select a folder first to enable that
+option. A new top-level folder always goes at the vault root. To create a
 note, use the compose button above the note list.
 
 ## A day with it
 
 1. **Open Today.** The daily note is the top row of the sidebar. Write the plan there.
 2. **Deal with what is pinned.** Pinning means "this needs me". A pinned note shows in the
-   sidebar and leads the list of its own notebook, so it is in front of you wherever you
+   sidebar and leads the list of its own folder, so it is in front of you wherever you
    look. Unpin it when it is handled.
 3. **Capture into the Inbox.** New thoughts go in as top-level notes. Don't file yet.
 4. **Go back to Favourites.** Notes you return to again and again: checklists, reference
