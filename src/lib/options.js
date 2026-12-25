@@ -34,7 +34,6 @@ export const DEFAULT_SETTINGS = {
   // On a note
   pinButton: true,
   favouriteButton: true,
-  chips: true,
   dailyNav: true,
   formatBar: true,
   formatButtons: Object.fromEntries(FORMAT_BUTTONS.map(([id]) => [id, true])),
@@ -54,6 +53,7 @@ export const DEFAULT_SETTINGS = {
 // Settings arrive from data.json, which the user (or a sync conflict) can edit by hand.
 export function normaliseSettings(raw) {
   const given = raw && typeof raw === 'object' ? raw : {};
+  // Keep unknown persisted keys (including the retired chips option) for older installs.
   const s = { ...DEFAULT_SETTINGS, ...given };
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) if (typeof v === 'boolean' && typeof s[k] !== 'boolean') s[k] = v;
   if (!LIGHT_THEMES.includes(s.lightTheme)) s.lightTheme = DEFAULT_SETTINGS.lightTheme;

@@ -1,9 +1,9 @@
 // What Quiet Panes adds around Obsidian's note view: pin and favourite buttons in the header,
-// the folder chips under the title, and the floating formatting bar.
+// navigation under the title on daily notes, and the floating formatting bar.
 //
 // The header buttons use the public ItemView.addAction. Obsidian has no API for the area
 // under a note's title or for a bar over the editor, so those two are placed in the view's
-// own DOM. If a future Obsidian moves those elements, the chips and the bar simply do not
+// own DOM. If a future Obsidian moves those elements, the navigation and bar simply do not
 // appear; nothing else depends on them.
 import { MarkdownView, Platform, Notice } from 'obsidian';
 import { h, icon } from './lib/dom.js';
@@ -52,7 +52,7 @@ export class Chrome {
     rec.pin?.remove();
     rec.star?.remove();
     rec.bar?.remove();
-    for (const w of rec.wheres ?? []) w.remove();
+    for (const host of rec.dailyHosts ?? []) host.remove();
   }
 
   refresh() {
@@ -76,9 +76,9 @@ export class Chrome {
 
   decorate(view) {
     let rec = this.records.get(view);
-    if (!rec) this.records.set(view, (rec = { wheres: [] }));
+    if (!rec) this.records.set(view, (rec = { dailyHosts: [] }));
     this.actions(view, rec);
-    this.where(view, rec);
+    this.dailyNavigation(view, rec);
     this.formatBar(view, rec);
   }
 
@@ -105,47 +105,46 @@ export class Chrome {
     button('pin', settings.pinButton, 'pin', 'pinned', meta?.pinned, 'Unpin', 'Pin');
   }
 
-  // ---- chips under the title ----------------------------------------------------------
+  // ---- daily note navigation under the title ------------------------------------------
 
-  where(view, rec) {
+  dailyNavigation(view, rec) {
     const { settings, store, actions } = this.plugin;
-    rec.wheres = rec.wheres.filter((w) => w.isConnected);
     const path = view.file?.path;
     const meta = path ? store.byPath.get(path) : null;
-    if (!settings.chips || !meta || meta.hidden) {
-      for (const w of rec.wheres) w.remove();
-      rec.wheres = [];
+    // Folder navigation already lives in the sidebar. A normal note should have no extra
+    // controls or blank space here; the daily switch is independent of the old chips option.
+    const daily = settings.dailyNav && meta && !meta.hidden ? store.dailyInfo(path) : null;
+    if (!daily) {
+      for (const host of rec.dailyHosts) host.remove();
+      rec.dailyHosts = [];
       return;
     }
-    // The chips sit inside the editor, so they are rebuilt only when what they show has
-    // changed; touching them on every save would make the editor measure itself again.
-    const daily = settings.dailyNav ? store.dailyInfo(path) : null;
-    const sig = [path, meta.container, daily?.prev, daily?.next, daily?.isToday, (meta.container ? meta.container.split('/') : ['']).map((_, i, all) => store.containerIcon(all.slice(0, i + 1).join('/'))).join(',')].join('\u001f');
-    for (const title of view.containerEl.querySelectorAll('.inline-title')) {
+    const titles = [...view.containerEl.querySelectorAll('.inline-title')];
+    rec.dailyHosts = rec.dailyHosts.filter((host) => {
+      if (host.isConnected && titles.includes(host.previousElementSibling)) return true;
+      host.remove();
+      return false;
+    });
+    // Don't rebuild editor DOM on every save; only the date and its available neighbours matter.
+    const sig = JSON.stringify([path, daily.prev, daily.next, daily.isToday]);
+    for (const title of titles) {
       let host = title.nextElementSibling;
-      if (host?.classList.contains('qp-where') && !rec.wheres.includes(host)) rec.wheres.push(host);
-      if (host?.classList.contains('qp-where') && host.dataset.sig === sig && host.firstChild) continue;
-      if (!host?.classList.contains('qp-where')) {
-        host = h('div', { class: 'quiet-panes qp-where', contentEditable: 'false' });
+      if (host?.classList.contains('qp-daily-nav') && !rec.dailyHosts.includes(host)) rec.dailyHosts.push(host);
+      if (host?.classList.contains('qp-daily-nav') && host.dataset.sig === sig && host.firstChild) continue;
+      if (!host?.classList.contains('qp-daily-nav')) {
+        host = h('div', { class: 'quiet-panes qp-daily-nav', contentEditable: 'false' });
         title.after(host);
-        rec.wheres.push(host);
+        rec.dailyHosts.push(host);
       }
-      const parts = meta.container ? meta.container.split('/') : [];
-      const chip = (label, target) => h('button', {
-        type: 'button', class: 'note-chip', title: `Show ${label}`,
-        onClick: () => {
-          store.selectContainer(target);
-          this.plugin.activateView();
-        },
-      }, icon(store.containerIcon(target), { size: 13 }), h('span', null, label));
-      const chips = parts.length ? parts.map((p, i) => chip(p, parts.slice(0, i + 1).join('/'))) : [chip('Inbox', '')];
-      if (daily) {
-        chips.push(h('span', { class: 'daily-nav' },
-          iconButton('back', 'Previous daily note', { class: 'icon-button is-small', disabled: !daily.prev, onClick: () => daily.prev && actions.openNote(daily.prev) }),
-          iconButton('forward', 'Next daily note', { class: 'icon-button is-small', disabled: !daily.next, onClick: () => daily.next && actions.openNote(daily.next) })));
-        if (!daily.isToday) chips.push(h('button', { type: 'button', class: 'note-chip is-today', title: 'Open today’s daily note', onClick: () => actions.openToday() }, 'Today'));
-      }
-      host.replaceChildren(h('div', { class: 'note-chips' }, chips));
+      const controls = [
+        iconButton('back', 'Previous daily note', { class: 'icon-button is-small', disabled: !daily.prev, onClick: () => daily.prev && actions.openNote(daily.prev) }),
+        iconButton('forward', 'Next daily note', { class: 'icon-button is-small', disabled: !daily.next, onClick: () => daily.next && actions.openNote(daily.next) }),
+      ];
+      if (!daily.isToday) controls.push(h('button', {
+        type: 'button', class: 'icon-button daily-today', 'aria-label': 'Open today’s daily note',
+        onClick: () => actions.openToday(),
+      }, 'Today'));
+      host.replaceChildren(h('div', { class: 'daily-nav', role: 'group', 'aria-label': 'Daily note navigation' }, controls));
       host.dataset.sig = sig;
     }
   }

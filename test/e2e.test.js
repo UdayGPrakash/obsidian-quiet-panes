@@ -202,9 +202,9 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.ok(await page.evaluate(() => document.body.classList.contains('qp-skin')));
   });
 
-  await t.test('opening a note shows the chip, the formatting bar and the pin state', async () => {
+  await t.test('opening an ordinary note has no folder chips or daily controls, but keeps formatting and pin state', async () => {
     await openFromList('Currently working on');
-    assert.deepEqual(await page.locator('.workspace-leaf.mod-active .qp-where .note-chip').allTextContents(), ['Inbox']);
+    assert.equal(await page.locator('.workspace-leaf.mod-active .note-chip, .workspace-leaf.mod-active .daily-nav, .workspace-leaf.mod-active .qp-where, .workspace-leaf.mod-active .qp-daily-nav').count(), 0);
     assert.equal(await page.locator('.workspace-leaf.mod-active .format-bar button').count(), 9);
     assert.equal(await page.locator('.workspace-leaf.mod-active .view-action.qp-action.qp-on').getAttribute('aria-label'), 'Unpin');
     assert.equal(await page.locator('.qp-nav .note-row.is-open .note-row-title').textContent(), 'Currently working on');
@@ -344,8 +344,8 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.equal((await page.locator('.qp-nav .side-count').allTextContents()).join(''), '');
     await set({ showNewNote: false, showSearch: false, showPreviews: false, showDates: false, showFlags: false, showLocation: false });
     assert.equal(await page.locator('.qp-nav [data-key="new-note"], .qp-nav [data-key="list-search"], .qp-nav .note-row-preview, .qp-nav .note-row time, .qp-nav .note-row-flag, .qp-nav .note-row-from').count(), 0);
-    await set({ pinButton: false, favouriteButton: false, chips: false, formatButtons: { heading: true, task: true, list: true, bold: false, italic: false, highlight: false, link: true, table: false, image: false } });
-    await waitFor(async () => (await page.locator('.view-action.qp-action, .qp-where').count()) === 0);
+    await set({ pinButton: false, favouriteButton: false, dailyNav: false, formatButtons: { heading: true, task: true, list: true, bold: false, italic: false, highlight: false, link: true, table: false, image: false } });
+    await waitFor(async () => (await page.locator('.view-action.qp-action, .qp-daily-nav').count()) === 0);
     await waitFor(async () => (await page.locator('.workspace-leaf.mod-active .format-bar button').count()) === 4);
     await set({ formatBar: false, ribbonIcon: false, skin: false });
     await waitFor(async () => (await page.locator('.format-bar').count()) === 0);
@@ -621,18 +621,80 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     return { cases, inventory: before };
   }
 
-  await t.test('Today opens the daily note, with arrows to the days around it', async () => {
-    const d = new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await t.test('daily notes retain previous, next and Today independently of folder chips', async () => {
+    const date = (offset) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const [previous, today, next] = [-1, 0, 1].map(date);
+    await plugin(async (p, dates) => {
+      for (const date of dates) await p.app.vault.create(`${date}.md`, 'Daily fixture');
+    }, [previous, next]);
+    const active = page.locator('.workspace-leaf.mod-active');
+    const nav = active.locator('.daily-nav');
+    const button = (label) => nav.getByRole('button', { name: label, exact: true });
+    const open = (name) => waitFor(() => page.evaluate((n) => app.workspace.getActiveFile()?.basename === n, name));
     await page.click('.qp-nav .side-period[data-period="day"]');
-    await waitFor(() => page.evaluate((n) => app.workspace.getActiveFile()?.basename === n, today));
+    await open(today);
     assert.ok(await exists(`${today}.md`));
-    await waitFor(() => page.locator('.workspace-leaf.mod-active .daily-nav button').count());
+    await waitFor(async () => (await nav.locator('button').count()) === 2);
+    assert.equal(await active.locator('.note-chip, .note-chips').count(), 0);
     assert.ok(await page.locator('.qp-nav .side-period[data-period="day"][aria-current="true"]').count());
+    await waitFor(async () => await button('Previous daily note').isEnabled() && await button('Next daily note').isEnabled());
+    await button('Previous daily note').click();
+    await open(previous);
+    await waitFor(() => button('Open today’s daily note').count());
+    assert.equal(await button('Previous daily note').isEnabled(), false);
+    assert.equal(await button('Next daily note').isEnabled(), true);
+    await button('Next daily note').click();
+    await open(today);
+    await waitFor(async () => (await button('Open today’s daily note').count()) === 0 && await button('Next daily note').isEnabled());
+    await button('Next daily note').click();
+    await open(next);
+    await waitFor(() => button('Open today’s daily note').count());
+    assert.equal(await button('Next daily note').isEnabled(), false);
+    await button('Open today’s daily note').click();
+    await open(today);
     // Opening it again must not make a second note.
     await page.click('.qp-nav .side-period[data-period="day"]');
     await sleep(300);
     assert.ok(!(await exists(`${today} 1.md`)));
+
+  });
+
+  await t.test('daily navigation can be hidden and restored without leaving an empty host', async () => {
+    const today = await plugin((p) => p.store.todayPath());
+    await plugin((p, path) => p.actions.openNote(path), today);
+    await waitFor(() => page.evaluate((path) => app.workspace.getActiveFile()?.path === path, today));
+    const active = page.locator('.workspace-leaf.mod-active');
+    try {
+      await set({ dailyNav: false });
+      await sleep(350);
+      assert.equal(await active.locator('.daily-nav, .qp-daily-nav, .qp-where').count(), 0);
+    } finally {
+      await set({ dailyNav: true });
+    }
+    await waitFor(async () => (await active.locator('.daily-nav button').count()) === 2);
+  });
+
+  await t.test('a previously disabled chips setting does not suppress daily arrows', async () => {
+    const today = await plugin((p) => p.store.todayPath());
+    await plugin((p, path) => p.actions.openNote(path), today);
+    await waitFor(() => page.evaluate((path) => app.workspace.getActiveFile()?.path === path, today));
+    const active = page.locator('.workspace-leaf.mod-active');
+    // A synced legacy setting explicitly hiding folder chips must not hide daily arrows.
+    await plugin(async (p) => {
+      await p.saveData({ ...p.settings, chips: false, dailyNav: true });
+      await p.onExternalSettingsChange();
+    });
+    await sleep(350);
+    assert.equal(await active.locator('.daily-nav button').count(), 2);
+    assert.equal(await active.locator('.note-chip, .note-chips').count(), 0);
+    assert.equal(JSON.parse(await read('.obsidian/plugins/quiet-panes/data.json')).chips, false);
+    await plugin((p) => p.actions.openNote('Projects/Workbook/Design notes.md'));
+    await waitFor(() => page.evaluate(() => app.workspace.getActiveFile()?.path === 'Projects/Workbook/Design notes.md'));
+    await waitFor(async () => (await active.locator('.daily-nav, .qp-daily-nav, .qp-where').count()) === 0);
   });
 
   await t.test('the formatting bar menus, link, table and image all write what they should', async () => {
@@ -677,13 +739,13 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     await waitFor(async () => /!\[\[.*pixel\.png\]\]|!\[.*\]\(.*pixel\.png\)/.test(await doc()));
     assert.deepEqual(await fs.readFile(path.join(vault, 'Attachments/pixel.png')), png);
 
-    // Reading view has no formatting bar; the chips stay.
+    // Reading view on an ordinary note has neither formatting bar nor inserted navigation.
     await page.evaluate(async () => {
       const view = app.workspace.activeLeaf.view;
       await view.setState({ ...view.getState(), mode: 'preview' }, { history: false });
     });
     await waitFor(async () => (await page.locator(bar).count()) === 0);
-    assert.ok(await page.locator('.workspace-leaf.mod-active .qp-where .note-chip').count());
+    assert.equal(await page.locator('.workspace-leaf.mod-active .note-chip, .workspace-leaf.mod-active .daily-nav, .workspace-leaf.mod-active .qp-where, .workspace-leaf.mod-active .qp-daily-nav').count(), 0);
     await page.evaluate(async () => {
       const view = app.workspace.activeLeaf.view;
       await view.setState({ ...view.getState(), mode: 'source' }, { history: false });
@@ -730,7 +792,9 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     const item = (name) => sp.locator(`.setting-item:has(.setting-item-name:text-is("${name}"))`);
     assert.equal(await item('Pinned').count(), 1);
     assert.equal(await item('Folder labels').count(), 1);
-    assert.equal(await item('Folder chips under the title').count(), 1);
+    assert.equal(await item('Folder chips under the title').count(), 0);
+    assert.equal(await item('Daily note arrows').count(), 1);
+    assert.match(await item('Daily note arrows').textContent(), /Show inline title/);
     assert.match(await item('New button').textContent(), /Folders/);
     await item('Pinned').locator('.checkbox-container').click();
     await waitFor(async () => (await page.locator('.qp-nav .side-fold:has-text("Pinned")').count()) === 0);
@@ -758,14 +822,14 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
     assert.ok(await page.locator('.qp-nav [data-key="vault"]').count());
   });
 
-  await t.test('a note in its own window gets the palette, the chips and the formatting bar', async () => {
+  await t.test('a normal note in its own window gets the palette and formatting bar without duplicate navigation', async () => {
     await page.evaluate(() => app.workspace.openPopoutLeaf().openFile(app.vault.getAbstractFileByPath('Projects/Workbook/Design notes.md')));
     const pop = await waitFor(async () => {
-      for (const p of browser.contexts()[0].pages()) if (p !== page && (await p.locator('.qp-where .note-chip').count().catch(() => 0))) return p;
+      for (const p of browser.contexts()[0].pages()) if (p !== page && (await p.locator('.qp-format').count().catch(() => 0))) return p;
       return null;
     });
-    const seen = await pop.evaluate(() => ({ skin: document.body.classList.contains('qp-skin'), icons: document.querySelectorAll('.qp-where .icon svg').length, bar: document.querySelectorAll('.qp-format').length }));
-    assert.deepEqual(seen, { skin: true, icons: 2, bar: 1 });
+    const seen = await pop.evaluate(() => ({ skin: document.body.classList.contains('qp-skin'), navigation: document.querySelectorAll('.note-chip, .daily-nav, .qp-where, .qp-daily-nav').length, bar: document.querySelectorAll('.qp-format').length }));
+    assert.deepEqual(seen, { skin: true, navigation: 0, bar: 1 });
     await set({ skin: false });
     assert.equal(await pop.evaluate(() => document.body.classList.contains('qp-skin')), false);
     await set({ skin: true });
@@ -776,7 +840,7 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
   await t.test('disabling the plugin leaves nothing behind', async () => {
     await page.evaluate((id) => app.plugins.disablePlugin(id), manifest.id);
     await sleep(300);
-    assert.equal(await page.locator('.qp-where, .qp-format, .view-action.qp-action, .qp-nav').count(), 0);
+    assert.equal(await page.locator('.qp-daily-nav, .qp-where, .qp-format, .view-action.qp-action, .qp-nav').count(), 0);
     assert.equal(await page.evaluate(() => [...document.body.classList].filter((c) => c.startsWith('qp-')).length), 0);
     await page.evaluate((id) => app.plugins.enablePlugin(id), manifest.id);
     await page.waitForSelector('.qp-nav .note-row');
