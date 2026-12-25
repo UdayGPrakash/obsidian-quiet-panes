@@ -1,6 +1,6 @@
 // Search: titles first (fuzzy, instant), then notes whose text contains every word, with a
 // snippet. An empty query lists the most recently changed notes.
-import { SuggestModal, TFile, Keymap } from 'obsidian';
+import { SuggestModal, TFile, Keymap, Scope } from 'obsidian';
 import { h, highlighted } from './lib/dom.js';
 import { stripMarkdown } from './lib/preview.js';
 import { SearchSession } from './lib/search.js';
@@ -41,6 +41,20 @@ export class SearchModal extends SuggestModal {
     const controls = h('div', { class: 'qp-search-controls' },
       h('div', { class: 'qp-search-scope' }, this.scopeLabel, toggle), status);
     this.inputEl.parentElement.after(controls);
+    // SuggestModal's native Scope consumes Enter before DOM key handlers.
+    // Only while the switch button has focus, give it a child Scope; all
+    // other keys (including Escape) continue through the native parent.
+    if (toggle) {
+      this.buttonScope = new Scope(this.scope);
+      const activate = () => { this.switchScope(); return false; };
+      this.buttonScope.register([], 'Enter', activate);
+      this.buttonScope.register([], ' ', activate);
+      toggle.addEventListener('focus', () => {
+        this.app.keymap.pushScope(this.buttonScope);
+        this.buttonScopeActive = true;
+      });
+      toggle.addEventListener('blur', () => this.popButtonScope());
+    }
     this.updateScopeLabel();
   }
 
@@ -91,8 +105,16 @@ export class SearchModal extends SuggestModal {
     return result.items;
   }
 
+  popButtonScope() {
+    if (this.buttonScopeActive) {
+      this.app.keymap.popScope(this.buttonScope);
+      this.buttonScopeActive = false;
+    }
+  }
+
   onClose() {
     this.session.cancel();
+    this.popButtonScope();
     super.onClose();
   }
 
