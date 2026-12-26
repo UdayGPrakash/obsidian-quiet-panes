@@ -22,6 +22,27 @@ test('search follows exact folder scope including descendants, Inbox root-only, 
   assert.deepEqual(names(await session.suggest('Work/Nested', '')), ['Child match']);
 });
 
+test('body search requires all query terms, regardless of order or case', async () => {
+  const entries = [
+    [note('Entry one', 'Work'), 'Alpha comes before beta'],
+    [note('Entry two', 'Work'), 'BETA arrives before ALPHA'],
+    [note('Entry three', 'Work'), 'Only alpha here'],
+    [note('Entry four', 'Work'), 'Only beta here'],
+    [note('Entry five', 'Work'), 'Neither term here'],
+  ];
+  const bodies = new Map(entries.map(([n, body]) => [n.path, body]));
+  const session = new SearchSession(
+    { notesIn: () => entries.map(([n]) => n), containerExists: () => true },
+    async n => bodies.get(n.path),
+    'Work',
+  );
+  const result = await session.suggest('Work', 'alpha beta');
+  assert.deepEqual(
+    result.items.filter(item => item.kind === 'text').map(item => item.note.path).sort(),
+    ['Work/Entry one.md', 'Work/Entry two.md'],
+  );
+});
+
 test('text cap is explicit; title matching considers files outside newest 4000', async () => {
   const old = note('ancient needle', '', -1);
   const notes = [old, ...Array.from({ length: 4001 }, (_, i) => note('file ' + i, '', i))];
