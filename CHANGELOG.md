@@ -3,6 +3,12 @@
 Notable changes to Quiet Panes. Written by `npm run release` from the commit history;
 versions follow [semantic versioning](https://semver.org).
 
+## 0.6.1 - 2026-12-28
+
+### Fixed
+
+- Align compact note dividers with their text (#19)
+
 ## 0.6.0 - 2026-12-25
 
 ### Added
