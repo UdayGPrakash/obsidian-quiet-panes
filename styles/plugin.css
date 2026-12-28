@@ -168,12 +168,13 @@ body.qp-skin .workspace-tab-header.is-active { color: var(--qp-text); }
 .qp-nav.is-compact .side-row { height: 25px; gap: 7px; padding: 0 7px; font-size: 12.5px; }
 .qp-nav.is-compact .side-container.level-1 { padding-left: 22px; }
 .qp-nav.is-compact .side-heading { height: 22px; margin-top: 10px; }
-.qp-nav.is-compact .list-head { height: 40px; padding: 0 6px 0 12px; }
+.qp-nav.is-compact .note-list { --list-gutter: 4px; --row-inset: 8px; }
+.qp-nav.is-compact .list-head { height: 40px; padding-right: 6px; }
 .qp-nav.is-compact .list-head h2 { font-size: 13.5px; }
 .qp-nav.is-compact .list-head-actions { gap: 4px; }
 .qp-nav.is-compact .icon-button.is-round { width: 26px; height: 26px; }
-.qp-nav.is-compact .list-scroll { padding: 0 4px 8px; }
-.qp-nav.is-compact .note-row { padding: 7px 8px 6px; }
+.qp-nav.is-compact .list-scroll { padding-bottom: 8px; }
+.qp-nav.is-compact .note-row { padding: 7px var(--row-inset) 6px; }
 .qp-nav.is-compact .note-row-title { font-size: 12.5px; }
 .qp-nav.is-compact .note-row-preview { font-size: 12px; margin-top: 1px; -webkit-line-clamp: 1; min-height: 0; }
 .qp-nav.is-compact .note-row-meta { margin-top: 2px; font-size: 11px; }
