@@ -1,4 +1,4 @@
-// Prepare a separate release branch. Even --push publishes only the exact version
+// Prepare a separate release branch. Even --push sends only the exact version
 // tag. The branch goes through a PR after anonymous downloads and a fresh install.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -69,6 +69,6 @@ run('git', 'commit', '-m', `chore(release): ${next}`);
 run('git', 'tag', '-a', next, '-m', next);
 const ref = `refs/tags/${next}`;
 if (push) run('git', 'push', '--no-follow-tags', 'origin', ref);
-else console.log(`Publish only this tag: git push --no-follow-tags origin ${ref}`);
-console.log(`After the Release workflow succeeds, run QUIET_PANES_RELEASE=${next} npm run verify:creation`);
-console.log(`Only after that passes, git push -u origin ${branch} and open its PR into main.`);
+else console.log(`Stage only this tag: git push --no-follow-tags origin ${ref}`);
+console.log(`After the draft is verified and publication approved, run npm run build && node scripts/promote-release.js ${next} --publish`);
+console.log(`Only after that passes, git push --no-follow-tags -u origin ${branch} and open its PR into main.`);

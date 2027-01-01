@@ -1,6 +1,8 @@
 // A normal npm test may skip Obsidian. This check needs a fresh receipt from inside
 // the creation scenario, even if node:test exited successfully with no tests run.
-import { spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -24,6 +26,15 @@ if (result.status !== 0) {
     console.error('No complete creation proof: did the Folders + scenario run?');
     process.exitCode = 1;
   } else {
+    const verified = process.env.QUIET_PANES_VERIFIED_DIR;
+    if (verified) {
+      assert.equal(proof.release, process.env.QUIET_PANES_RELEASE);
+      assert.equal(proof.revision, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
+      for (const name of ['main.js', 'manifest.json', 'styles.css']) {
+        const bytes = await fs.readFile(path.join(verified, name));
+        assert.equal(proof.installedSha256[name], createHash('sha256').update(bytes).digest('hex'));
+      }
+    }
     console.log('Creation proof:', receipt);
   }
 }
