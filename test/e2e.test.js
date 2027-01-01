@@ -71,7 +71,16 @@ test('Quiet Panes in Obsidian', { skip: !proofDir && !installed && 'Obsidian is 
   // QUIET_PANES_RELEASE=0.1.1 tests the files published on GitHub for that version, the
   // same ones Obsidian downloads on install, instead of the local build.
   const release = process.env.QUIET_PANES_RELEASE;
-  if (release) {
+  const verified = process.env.QUIET_PANES_VERIFIED_DIR;
+  if (release && verified) {
+    assert.equal(release, manifest.version);
+    for (const name of ['main.js', 'manifest.json', 'styles.css']) {
+      const bytes = await fs.readFile(path.join(verified, name));
+      assert.ok(bytes.equals(await fs.readFile(path.join(root, 'dist', name))), `Unexpected ${name} before launch`);
+      await fs.writeFile(path.join(dir, name), bytes);
+    }
+    t.diagnostic(`Installed verified downloads for ${release}`);
+  } else if (release) {
     execFileSync('gh', ['release', 'download', release, '--repo', REPO, '--dir', dir, '--pattern', 'main.js', '--pattern', 'manifest.json', '--pattern', 'styles.css']);
     assert.equal(JSON.parse(await fs.readFile(path.join(dir, 'manifest.json'), 'utf8')).version, release);
     t.diagnostic(`Installed from the published release ${release}`);
