@@ -1,8 +1,5 @@
-// Cut a release: `npm run release` picks the version from the commits since the last tag
-// (feat → minor, fix → patch, "!" or BREAKING CHANGE → major); `npm run release -- minor`
-// forces one. It tests, bumps package.json, manifest.json and versions.json, writes the
-// changelog, commits and tags. Pushing the tag is what publishes (see release.yml);
-// `--push` does that too. `--dry-run` only prints what would happen.
+// Prepare a separate release branch. Even --push publishes only the exact version
+// tag. The branch goes through a PR after anonymous downloads and a fresh install.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { bumpFor, commitsSince, lastTag, notes, problem } from './commits.js';
@@ -20,7 +17,14 @@ const fail = (msg) => {
 
 if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') fail('Releases are cut from main.');
 if (git('status', '--porcelain') && !dry) fail('The working tree has uncommitted changes.');
-const tag = lastTag();
+if (!dry) {
+  run('git', 'fetch', '--tags', 'origin', 'main');
+  if (git('rev-parse', 'HEAD') !== git('rev-parse', 'FETCH_HEAD')) fail('Start from up-to-date origin/main.');
+}
+// A squash merge leaves the release tag on a sibling commit. Its history
+// still excludes everything already shipped from the next changelog.
+const current = JSON.parse(fs.readFileSync('manifest.json', 'utf8')).version;
+const tag = git('tag', '--list', current) || lastTag();
 const commits = commitsSince(tag);
 if (!commits.length) fail(`Nothing has changed since ${tag}.`);
 const bad = commits.filter((c) => problem(c.subject));
@@ -33,7 +37,8 @@ if (!bump) fail(`No feat or fix since ${tag}, so there is nothing to release. Pa
 const parse = (v) => String(v).split('.').map(Number);
 const newer = (a, b) => (a.find((n, i) => n !== b[i]) ?? 0) > (b[a.findIndex((n, i) => n !== b[i])] ?? 0);
 const fromPackage = parse(JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
-const fromTag = /^\d+\.\d+\.\d+$/.test(tag ?? '') ? parse(tag) : [0, 0, 0];
+const newest = git('tag', '--sort=-version:refname').split('\n').find((v) => /^\d+\.\d+\.\d+$/.test(v));
+const fromTag = newest ? parse(newest) : [0, 0, 0];
 const [major, minor, patch] = newer(fromTag, fromPackage) ? fromTag : fromPackage;
 // Before 1.0 a breaking change moves the minor version, as semver allows.
 const kind = bump === 'major' && major === 0 ? 'minor' : bump;
@@ -42,14 +47,28 @@ const section = `## ${next} - ${new Date().toISOString().slice(0, 10)}\n\n${note
 console.log(`${tag || 'start'} → ${next}\n\n${section}`);
 if (dry) process.exit(0);
 
-run('npm', 'test');
+if (process.env.QUIET_PANES_RELEASE) fail('Unset QUIET_PANES_RELEASE to test the candidate.');
+const branch = `release/${next}`;
+const minimum = args.find((a) => a.startsWith('--min-app-version='));
+if (minimum && !/^--min-app-version=\d+\.\d+\.\d+$/.test(minimum)) fail('Use --min-app-version=X.Y.Z');
+run('git', 'switch', '-c', branch);
+if (minimum) {
+  const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+  manifest.minAppVersion = minimum.split('=')[1];
+  fs.writeFileSync('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+}
 // Sets package.json and package-lock.json, then scripts/version.js syncs the manifest.
 run('npm', 'version', next, '--no-git-tag-version');
 const log = fs.readFileSync('CHANGELOG.md', 'utf8');
 const at = log.indexOf('\n## ');
 fs.writeFileSync('CHANGELOG.md', at < 0 ? `${log.trimEnd()}\n\n${section}` : `${log.slice(0, at + 1)}${section}\n${log.slice(at + 1)}`);
+run('npm', 'test');
+run('npm', 'run', 'verify:creation');
 run('git', 'add', 'package.json', 'package-lock.json', 'manifest.json', 'versions.json', 'CHANGELOG.md');
 run('git', 'commit', '-m', `chore(release): ${next}`);
 run('git', 'tag', '-a', next, '-m', next);
-if (push) run('git', 'push', '--follow-tags', 'origin', 'main');
-else console.log(`\nTagged ${next}. Publish it with:  git push --follow-tags origin main`);
+const ref = `refs/tags/${next}`;
+if (push) run('git', 'push', '--no-follow-tags', 'origin', ref);
+else console.log(`Publish only this tag: git push --no-follow-tags origin ${ref}`);
+console.log(`After the Release workflow succeeds, run QUIET_PANES_RELEASE=${next} npm run verify:creation`);
+console.log(`Only after that passes, git push -u origin ${branch} and open its PR into main.`);

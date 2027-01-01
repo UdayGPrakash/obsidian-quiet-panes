@@ -26,10 +26,34 @@ with `!` or a `BREAKING CHANGE:` footer. See [commit checks and version rules](s
 
 ## Releasing
 
-    npm run release -- --dry-run    # shows the next version and its changelog
-    npm run release -- --push       # tests, bumps, writes the changelog, tags, pushes
+Obsidian reads `manifest.json` from main and downloads files from the matching
+[GitHub release](https://github.com/UdayGPrakash/obsidian-quiet-panes/releases).
+Keep main on the working version until the new downloads pass.
 
-Version tags cannot be moved or deleted once pushed. See the [release workflow](.github/workflows/release.yml).
+1. Start on a clean, up-to-date main with tags fetched. Use `npm run release -- --dry-run`
+   to preview the bump. Run `npm run release -- --push` to prepare `release/X.Y.Z`,
+   test it in Obsidian and push **only** the exact tag. Omit `--push` to inspect the
+   local candidate first. For a minimum app change add `--min-app-version=1.9.0`
+   to the release arguments so the change stays on the candidate branch.
+2. Wait for the [Release workflow](.github/workflows/release.yml) to sign, publish
+   and compare the three anonymous downloads with the tested build. From the candidate,
+   with GitHub CLI and Obsidian installed, run the fresh-vault check below. Replace
+   `X.Y.Z` with the actual version. It requires a real host and a new receipt.
 
-If a release needs a newer Obsidian, raise `minAppVersion` in `manifest.json` in its own
-commit first; `versions.json` then records it for that version onwards.
+       QUIET_PANES_RELEASE=X.Y.Z npm run verify:creation
+
+3. After both pass, push `release/X.Y.Z` and open its PR to main. Require a green
+   `test` on the latest merge candidate and review before merging. CI validates
+   the tag, release visibility and all three files again for metadata changes.
+   For a first release, publish the candidate tag the same way before listing.
+4. After merging, mark that verified version Latest with `gh release edit X.Y.Z --latest`.
+   Run `npm run build && node scripts/verify-release.js discover`
+   from the tagged checkout. Confirm **Settings → Community plugins → Browse →
+   Quiet Panes → Install → Enable** in a disposable vault. Allow time for the
+   [directory](https://community.obsidian.md/plugins/quiet-panes) and caches to update.
+   A pending listing needs a recheck before declaring an outage.
+
+On failure, leave main and the previous release intact. Retry a transient download check with
+`npm run build && node scripts/verify-release.js published` on the tag.
+If a new build is needed, cut a fresh version from main. Published tags cannot
+be moved or deleted. Never push a version bump directly to main.
